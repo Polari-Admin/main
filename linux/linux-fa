@@ -1,0 +1,1679 @@
+
+# راهنمای جامع مصاحبه تخصصی Linux
+## Linux System Administration Interview Guide
+**سطح:** Junior تا Senior / Expert  
+**مخاطب:** Linux System Administrator، DevOps Engineer و SRE
+
+---
+
+# فهرست مطالب
+
+1. مبانی لینوکس و معماری سیستم‌عامل
+2. مدیریت فایل‌ها و دایرکتوری‌ها
+3. کاربران، گروه‌ها و Permission
+4. مدیریت Process و Service
+5. مدیریت Package و Repository
+6. دیسک، Partition و Filesystem
+7. مدیریت حافظه و Performance
+8. شبکه و عیب‌یابی ارتباطات
+9. SSH و امنیت سیستم
+10. مدیریت Log و Troubleshooting
+11. Bash و Shell Scripting
+12. زمان‌بندی و Automation
+13. Boot Process و System Recovery
+14. Storage و LVM
+15. Firewall و Linux Security
+16. سرویس‌های سازمانی
+17. مانیتورینگ و Performance Tuning
+18. Backup و Disaster Recovery
+19. سناریوهای عملی مصاحبه Senior
+20. دستورات ضروری مدیر سیستم
+
+---
+
+# فصل ۱: مبانی لینوکس و معماری سیستم‌عامل
+
+## سؤال ۱: لینوکس چیست؟
+
+لینوکس یک سیستم‌عامل مبتنی بر Kernel است. در واقع Linux به‌صورت دقیق به Kernel اشاره دارد و توزیع‌هایی مانند Ubuntu، Debian، Rocky Linux و Red Hat مجموعه‌ای از Kernel، ابزارهای GNU، کتابخانه‌ها و نرم‌افزارهای مدیریتی هستند.
+
+اجزای اصلی سیستم:
+
+- Kernel: مدیریت CPU، حافظه، Process و سخت‌افزار
+- Shell: رابط دستوری کاربر
+- Filesystem: مدیریت ساختار ذخیره‌سازی
+- System Libraries: کتابخانه‌های مورد استفاده برنامه‌ها
+- System Services: سرویس‌های پس‌زمینه
+- Package Manager: مدیریت نصب و به‌روزرسانی نرم‌افزارها
+
+## سؤال ۲: تفاوت Kernel و Shell چیست؟
+
+Kernel هسته سیستم‌عامل است و منابع سخت‌افزاری را مدیریت می‌کند.
+
+Shell محیطی برای دریافت دستورات کاربر و اجرای برنامه‌هاست.
+
+مثال:
+
+```bash
+uname -r
+echo $SHELL
+```
+
+دستور اول نسخه Kernel و دستور دوم Shell پیش‌فرض را نمایش می‌دهد.
+
+## سؤال ۳: تفاوت Distributionهای لینوکس چیست؟
+
+توزیع‌های مختلف از Kernel لینوکس استفاده می‌کنند، اما در Package Manager، چرخه انتشار، ابزارهای مدیریتی و پشتیبانی تفاوت دارند.
+
+| Distribution | Package Manager |
+|---|---|
+| Ubuntu | apt |
+| Debian | apt |
+| Rocky Linux | dnf |
+| RHEL | dnf |
+| Fedora | dnf |
+| SUSE | zypper |
+| Alpine | apk |
+
+## سؤال ۴: چگونه نسخه سیستم‌عامل و Kernel را بررسی می‌کنید؟
+
+```bash
+cat /etc/os-release
+uname -a
+uname -r
+hostnamectl
+```
+
+تفاوت مهم:
+
+- `uname`: اطلاعات Kernel
+- `/etc/os-release`: اطلاعات Distribution
+- `hostnamectl`: اطلاعات Host و سیستم‌عامل
+
+## سؤال ۵: Runlevel و Target چیست؟
+
+در سیستم‌های قدیمی‌تر SysV از Runlevel استفاده می‌شد. در سیستم‌های جدید مبتنی بر systemd از Target استفاده می‌شود.
+
+```bash
+systemctl get-default
+systemctl list-units --type=target
+```
+
+برای تغییر Target پیش‌فرض:
+
+```bash
+sudo systemctl set-default multi-user.target
+```
+
+برای ورود به محیط گرافیکی:
+
+```bash
+sudo systemctl set-default graphical.target
+```
+
+---
+
+# فصل ۲: مدیریت فایل‌ها و دایرکتوری‌ها
+
+## سؤال ۶: ساختار اصلی Filesystem لینوکس چیست؟
+
+| مسیر | کاربرد |
+|---|---|
+| / | ریشه Filesystem |
+| /etc | فایل‌های تنظیمات |
+| /var | داده‌های متغیر و Log |
+| /var/log | فایل‌های Log |
+| /home | دایرکتوری کاربران |
+| /root | Home کاربر Root |
+| /tmp | فایل‌های موقت |
+| /usr | برنامه‌ها و کتابخانه‌ها |
+| /opt | نرم‌افزارهای جانبی |
+| /boot | فایل‌های Boot |
+| /dev | Device Files |
+| /proc | اطلاعات مجازی Kernel و Process |
+| /sys | اطلاعات دستگاه‌ها و Kernel |
+| /mnt | محل Mount موقت |
+| /media | محل Mount رسانه‌های قابل‌حمل |
+
+## سؤال ۷: تفاوت Absolute Path و Relative Path چیست؟
+
+Absolute Path از ریشه `/` شروع می‌شود.
+
+```bash
+cd /var/log
+```
+
+Relative Path نسبت به مسیر فعلی محاسبه می‌شود.
+
+```bash
+cd ../
+```
+
+## سؤال ۸: تفاوت cp، mv و rsync چیست؟
+
+```bash
+cp file.txt /backup/
+mv file.txt /tmp/
+rsync -avh /data/ /backup/data/
+```
+
+- `cp`: کپی فایل
+- `mv`: انتقال یا تغییر نام
+- `rsync`: همگام‌سازی کارآمد فایل‌ها
+
+برای انتقال اطلاعات حجیم بین سرورها، rsync معمولاً انتخاب مناسب‌تری است.
+
+## سؤال ۹: چگونه فایل‌های بزرگ را پیدا می‌کنید؟
+
+```bash
+find /var -type f -size +500M
+```
+
+نمایش حجم دایرکتوری‌ها:
+
+```bash
+du -sh /var/*
+```
+
+بررسی فضای Filesystem:
+
+```bash
+df -hT
+```
+
+نکته مصاحبه: `df` فضای Filesystem را نشان می‌دهد، اما `du` حجم فایل‌ها و دایرکتوری‌ها را محاسبه می‌کند. اختلاف این دو می‌تواند به فایل حذف‌شده‌ای مربوط باشد که هنوز توسط یک Process باز نگه داشته شده است.
+
+## سؤال ۱۰: چگونه فایل‌های قدیمی را پیدا می‌کنید؟
+
+```bash
+find /var/log -type f -mtime +30
+```
+
+پیدا کردن فایل‌های بزرگ‌تر از 1GB:
+
+```bash
+find /data -type f -size +1G
+```
+
+حذف فایل‌های قدیمی فقط پس از بررسی خروجی و اطمینان از عدم نیاز سرویس انجام شود.
+
+---
+
+# فصل ۳: کاربران، گروه‌ها و Permission
+
+## سؤال ۱۱: فایل /etc/passwd چه اطلاعاتی دارد؟
+
+```bash
+cat /etc/passwd
+```
+
+ساختار هر رکورد:
+
+```text
+username:x:UID:GID:comment:home_directory:shell
+```
+
+فیلدها:
+
+- Username
+- Password Placeholder
+- UID
+- Primary GID
+- User Information
+- Home Directory
+- Login Shell
+
+اطلاعات Hash رمز عبور معمولاً در `/etc/shadow` نگهداری می‌شود.
+
+## سؤال ۱۲: تفاوت UID و GID چیست؟
+
+UID شناسه عددی کاربر و GID شناسه عددی گروه است.
+
+```bash
+id username
+```
+
+## سؤال ۱۳: Permission در لینوکس چگونه کار می‌کند؟
+
+سه دسته اصلی وجود دارد:
+
+- User
+- Group
+- Others
+
+سه مجوز اصلی:
+
+- r: Read
+- w: Write
+- x: Execute
+
+مثال:
+
+```text
+-rwxr-xr--
+```
+
+یعنی:
+
+- Owner: خواندن، نوشتن و اجرا
+- Group: خواندن و اجرا
+- Others: فقط خواندن
+
+## سؤال ۱۴: دستور chmod چگونه کار می‌کند؟
+
+روش عددی:
+
+```bash
+chmod 755 script.sh
+chmod 644 config.conf
+chmod 700 private.sh
+```
+
+مقادیر:
+
+| Permission | Value |
+|---|---:|
+| Read | 4 |
+| Write | 2 |
+| Execute | 1 |
+
+مثلاً:
+
+```text
+755 = rwxr-xr-x
+644 = rw-r--r--
+600 = rw-------
+```
+
+روش Symbolic:
+
+```bash
+chmod u+x script.sh
+chmod g-w file.txt
+chmod o-r file.txt
+```
+
+## سؤال ۱۵: تفاوت chmod و chown چیست؟
+
+`chmod` مجوزها را تغییر می‌دهد.
+
+`chown` مالکیت فایل را تغییر می‌دهد.
+
+```bash
+chmod 755 /opt/app
+chown appuser:appgroup /opt/app
+```
+
+تغییر Recursive:
+
+```bash
+chown -R appuser:appgroup /opt/app
+```
+
+## سؤال ۱۶: مفهوم SUID، SGID و Sticky Bit چیست؟
+
+SUID: اجرای فایل با هویت مالک فایل.
+
+SGID: در فایل اجرایی، اجرای برنامه با گروه مالک؛ در دایرکتوری معمولاً فایل‌های جدید گروه دایرکتوری را به ارث می‌برند.
+
+Sticky Bit: در دایرکتوری مشترک، کاربران فقط می‌توانند فایل‌های متعلق به خودشان را حذف کنند، مگر اینکه دسترسی مدیریتی داشته باشند.
+
+```bash
+chmod 4755 file
+chmod 2755 directory
+chmod 1777 /shared
+```
+
+مثال معروف Sticky Bit:
+
+```bash
+ls -ld /tmp
+```
+
+## سؤال ۱۷: تفاوت sudo و su چیست؟
+
+```bash
+su -
+```
+
+برای ورود به محیط کاربر دیگر، معمولاً Root.
+
+```bash
+sudo command
+```
+
+اجرای یک دستور با مجوز مدیریتی.
+
+بررسی تنظیمات sudo:
+
+```bash
+sudo visudo
+```
+
+---
+
+# فصل ۴: مدیریت Process و Service
+
+## سؤال ۱۸: Process چیست؟
+
+Process نمونه در حال اجرای یک برنامه است که منابعی مانند CPU و Memory دریافت می‌کند.
+
+هر Process دارای PID است.
+
+```bash
+ps aux
+ps -ef
+top
+htop
+```
+
+## سؤال ۱۹: تفاوت Process و Thread چیست؟
+
+Process فضای آدرس مستقل خود را دارد.
+
+Thread واحد اجرایی داخل یک Process است و معمولاً منابع حافظه همان Process را با Threadهای دیگر به اشتراک می‌گذارد.
+
+## سؤال ۲۰: چگونه Process خاصی را پیدا می‌کنید؟
+
+```bash
+ps -ef | grep nginx
+pgrep -a nginx
+pidof nginx
+```
+
+## سؤال ۲۱: تفاوت SIGTERM و SIGKILL چیست؟
+
+```bash
+kill -15 PID
+kill -9 PID
+```
+
+SIGTERM درخواست خاتمه کنترل‌شده می‌دهد.
+
+SIGKILL Process را بدون امکان مدیریت خاتمه می‌دهد.
+
+در عملیات Production ابتدا SIGTERM را امتحان کنید و فقط در صورت ضرورت از SIGKILL استفاده کنید.
+
+## سؤال ۲۲: Zombie Process چیست؟
+
+Zombie Process پردازشی است که اجرای آن تمام شده، اما Process والد هنوز وضعیت خروج آن را دریافت نکرده است.
+
+```bash
+ps aux | awk '$8 ~ /Z/'
+```
+
+راه‌حل معمول، بررسی و اصلاح Process والد است؛ Kill کردن PID یک Zombie معمولاً آن را حذف نمی‌کند.
+
+## سؤال ۲۳: systemd چیست؟
+
+systemd سیستم مدیریت سرویس و راه‌اندازی بسیاری از توزیع‌های جدید لینوکس است.
+
+```bash
+systemctl status nginx
+systemctl start nginx
+systemctl stop nginx
+systemctl restart nginx
+systemctl reload nginx
+systemctl enable nginx
+systemctl disable nginx
+```
+
+بررسی سرویس‌های فعال:
+
+```bash
+systemctl list-units --type=service --state=running
+```
+
+## سؤال ۲۴: تفاوت restart و reload چیست؟
+
+`restart` سرویس را متوقف و مجدداً اجرا می‌کند.
+
+`reload` از سرویس می‌خواهد تنظیمات را بدون توقف کامل، در صورت پشتیبانی، بارگذاری کند.
+
+قبل از Reload:
+
+```bash
+nginx -t
+```
+
+سپس:
+
+```bash
+systemctl reload nginx
+```
+
+---
+
+# فصل ۵: مدیریت Package و Repository
+
+## سؤال ۲۵: تفاوت apt و dnf چیست؟
+
+apt در Debian و Ubuntu استفاده می‌شود.
+
+dnf در Rocky Linux، RHEL و Fedora کاربرد دارد.
+
+Ubuntu:
+
+```bash
+apt update
+apt upgrade
+apt install nginx
+apt remove nginx
+apt purge nginx
+```
+
+Rocky Linux:
+
+```bash
+dnf check-update
+dnf upgrade
+dnf install nginx
+dnf remove nginx
+```
+
+## سؤال ۲۶: تفاوت update و upgrade چیست؟
+
+در APT:
+
+- `apt update`: دریافت اطلاعات جدید Repository
+- `apt upgrade`: به‌روزرسانی Packageهای نصب‌شده
+
+## سؤال ۲۷: چگونه Package نصب‌شده را بررسی می‌کنید؟
+
+Ubuntu:
+
+```bash
+dpkg -l | grep nginx
+apt show nginx
+```
+
+Rocky:
+
+```bash
+rpm -qa | grep nginx
+dnf info nginx
+```
+
+## سؤال ۲۸: Repository چیست؟
+
+Repository مخزنی برای نگهداری Packageها و Metadata آن‌هاست.
+
+در محیط سازمانی می‌توان Repository داخلی مانند Artifactory یا Nexus را برای مدیریت و کنترل دریافت Packageها استفاده کرد.
+
+بررسی Repositoryها:
+
+```bash
+apt-cache policy
+dnf repolist
+```
+
+---
+
+# فصل ۶: دیسک، Partition و Filesystem
+
+## سؤال ۲۹: چگونه دیسک‌های سیستم را بررسی می‌کنید؟
+
+```bash
+lsblk
+lsblk -f
+fdisk -l
+blkid
+df -hT
+```
+
+## سؤال ۳۰: تفاوت Partition و Filesystem چیست؟
+
+Partition بخشی از دیسک است.
+
+Filesystem ساختاری است که برای ذخیره و مدیریت فایل‌ها روی Partition یا Volume ایجاد می‌شود.
+
+مثال:
+
+```bash
+mkfs.ext4 /dev/sdb1
+```
+
+هشدار: اجرای `mkfs` روی Device اشتباه می‌تواند اطلاعات را از بین ببرد.
+
+## سؤال ۳۱: تفاوت ext4 و XFS چیست؟
+
+هر دو Filesystemهای رایج لینوکس هستند.
+
+- ext4: عمومی، پایدار و پرکاربرد
+- XFS: مناسب بسیاری از Workloadهای حجیم و موازی
+
+انتخاب باید بر اساس Workload، قابلیت‌های موردنیاز و سیاست Backup/Recovery انجام شود.
+
+## سؤال ۳۲: چگونه Filesystem را Mount می‌کنید؟
+
+```bash
+mkdir -p /data
+mount /dev/sdb1 /data
+df -hT
+```
+
+برای Mount دائمی، از `/etc/fstab` استفاده می‌شود.
+
+نمونه:
+
+```text
+UUID=YOUR-UUID /data xfs defaults,nofail 0 2
+```
+
+قبل از اعمال:
+
+```bash
+blkid
+mount -a
+```
+
+همیشه UUID واقعی را جایگزین کنید و پس از تغییر fstab، صحت آن را با `mount -a` بررسی کنید.
+
+## سؤال ۳۳: چگونه فضای دیسک را عیب‌یابی می‌کنید؟
+
+```bash
+df -h
+du -xhd1 /var
+find /var -type f -size +500M
+lsof +L1
+```
+
+اگر `df` پر بودن دیسک را نشان می‌دهد ولی `du` حجم کمتری گزارش می‌کند، احتمال وجود فایل‌های حذف‌شده ولی باز توسط Process مطرح است.
+
+راه‌حل معمول، Restart کنترل‌شده سرویس نگه‌دارنده فایل یا آزاد کردن File Descriptor مربوطه است.
+
+---
+
+# فصل ۷: مدیریت حافظه و Performance
+
+## سؤال ۳۴: چگونه Memory سیستم را بررسی می‌کنید؟
+
+```bash
+free -h
+vmstat 1
+top
+cat /proc/meminfo
+```
+
+در لینوکس، مقدار Used به‌تنهایی معیار کمبود حافظه نیست؛ حافظه Cache و Buffer نیز در استفاده از RAM نقش دارند.
+
+به مقدار Available توجه کنید.
+
+## سؤال ۳۵: Swap چیست؟
+
+Swap فضای دیسکی است که می‌تواند برای صفحات حافظه استفاده شود.
+
+```bash
+swapon --show
+free -h
+```
+
+فعال‌سازی Swap File نمونه:
+
+```bash
+fallocate -l 4G /swapfile
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+```
+
+برای دائمی شدن، تنظیم مناسب در `/etc/fstab` لازم است.
+
+## سؤال ۳۶: Load Average چیست؟
+
+Load Average میانگین تعداد Taskهای در حال اجرا یا منتظر CPU و برخی منابع غیرقابل‌وقفه مانند I/O را در بازه‌های زمانی نشان می‌دهد.
+
+```bash
+uptime
+```
+
+مقادیر 1، 5 و 15 دقیقه‌ای را نمایش می‌دهد.
+
+Load Average را باید نسبت به تعداد CPUهای قابل استفاده و وضعیت I/O تحلیل کرد.
+
+## سؤال ۳۷: چگونه CPU بالا را عیب‌یابی می‌کنید؟
+
+```bash
+top
+htop
+ps -eo pid,ppid,cmd,%cpu,%mem --sort=-%cpu | head
+pidstat 1
+mpstat -P ALL 1
+```
+
+مراحل:
+
+1. Process مصرف‌کننده CPU را پیدا کنید.
+2. مشخص کنید مصرف CPU دائمی است یا مقطعی.
+3. Threadهای Process را بررسی کنید.
+4. Log برنامه را بررسی کنید.
+5. ارتباط با تغییرات اخیر را بررسی کنید.
+6. قبل از Restart، اثر آن بر سرویس را ارزیابی کنید.
+
+## سؤال ۳۸: OOM Killer چیست؟
+
+وقتی سیستم تحت فشار شدید حافظه قرار می‌گیرد، Kernel ممکن است Processهایی را برای آزادسازی حافظه متوقف کند.
+
+بررسی:
+
+```bash
+dmesg -T | grep -i -E 'oom|killed process'
+journalctl -k | grep -i oom
+```
+
+راهکارها شامل بررسی Memory Leak، تنظیم محدودیت منابع، اصلاح مصرف حافظه و افزایش ظرفیت است.
+
+---
+
+# فصل ۸: شبکه و عیب‌یابی ارتباطات
+
+## سؤال ۳۹: چگونه IP سیستم را بررسی می‌کنید؟
+
+```bash
+ip addr
+ip -br addr
+ip route
+```
+
+## سؤال ۴۰: چگونه Route سیستم را بررسی می‌کنید؟
+
+```bash
+ip route
+ip route get 8.8.8.8
+```
+
+## سؤال ۴۱: چگونه Portهای باز را بررسی می‌کنید؟
+
+```bash
+ss -tulnp
+ss -lntp
+```
+
+ابزار قدیمی‌تر:
+
+```bash
+netstat -tulnp
+```
+
+## سؤال ۴۲: تفاوت TCP و UDP چیست؟
+
+TCP ارتباط‌گراست و مکانیزم‌هایی برای ترتیب، تأیید و انتقال قابل‌اعتماد داده دارد.
+
+UDP بدون برقراری اتصال TCP، Datagram ارسال می‌کند و برای برخی سرویس‌ها مانند DNS و جریان‌های بلادرنگ کاربرد دارد.
+
+## سؤال ۴۳: چگونه مشکل DNS را بررسی می‌کنید؟
+
+```bash
+cat /etc/resolv.conf
+getent hosts example.com
+nslookup example.com
+dig example.com
+```
+
+مراحل عیب‌یابی:
+
+1. بررسی DNS Server
+2. بررسی Route و دسترسی شبکه
+3. تست Query با dig
+4. بررسی Firewall
+5. بررسی DNS داخلی و Search Domain
+6. بررسی Cache و سرویس Resolver
+
+## سؤال ۴۴: چگونه ارتباط TCP را تست می‌کنید؟
+
+```bash
+nc -zv SERVER 443
+curl -vk https://SERVER/
+openssl s_client -connect SERVER:443 -servername SERVER
+```
+
+هر دستور بخش متفاوتی را بررسی می‌کند:
+
+- nc: برقراری TCP
+- curl: درخواست HTTP/HTTPS
+- openssl: جزئیات TLS و Certificate
+
+## سؤال ۴۵: چگونه Packetها را بررسی می‌کنید؟
+
+```bash
+tcpdump -i eth0
+tcpdump -i eth0 port 443
+tcpdump -nn host 10.10.10.10
+```
+
+ذخیره Capture:
+
+```bash
+tcpdump -i eth0 -w capture.pcap
+```
+
+برای تحلیل دقیق‌تر می‌توان فایل را با Wireshark بررسی کرد.
+
+---
+
+# فصل ۹: SSH و امنیت سیستم
+
+## سؤال ۴۶: SSH چگونه کار می‌کند؟
+
+SSH پروتکلی امن برای دسترسی Remote به سیستم است.
+
+اتصال:
+
+```bash
+ssh user@server
+```
+
+استفاده از کلید:
+
+```bash
+ssh-keygen -t ed25519
+ssh-copy-id user@server
+```
+
+## سؤال ۴۷: چگونه SSH را امن می‌کنید؟
+
+تنظیمات اصلی در:
+
+```bash
+/etc/ssh/sshd_config
+```
+
+موارد مهم:
+
+```text
+PermitRootLogin no
+PubkeyAuthentication yes
+PasswordAuthentication no
+```
+
+این تنظیمات باید با روش دسترسی جایگزین و امکان ورود اضطراری هماهنگ شوند.
+
+اعتبارسنجی:
+
+```bash
+sshd -t
+```
+
+سپس:
+
+```bash
+systemctl reload sshd
+```
+
+در Ubuntu ممکن است نام Unit سرویس `ssh` باشد.
+
+## سؤال ۴۸: SELinux چیست؟
+
+SELinux یک مکانیزم Mandatory Access Control است که دسترسی Processها به منابع را بر اساس Policy کنترل می‌کند.
+
+```bash
+getenforce
+sestatus
+```
+
+حالت‌ها:
+
+- Enforcing
+- Permissive
+- Disabled
+
+بررسی Denial:
+
+```bash
+ausearch -m AVC -ts recent
+```
+
+غیرفعال کردن SELinux نباید اولین راه‌حل عیب‌یابی باشد.
+
+## سؤال ۴۹: AppArmor چیست؟
+
+AppArmor یک سیستم Mandatory Access Control است که با Profileهای امنیتی، دسترسی برنامه‌ها را محدود می‌کند.
+
+```bash
+aa-status
+```
+
+## سؤال ۵۰: Firewall در لینوکس چگونه مدیریت می‌شود؟
+
+بسته به Distribution و معماری، ابزارهایی مانند firewalld، nftables و ufw استفاده می‌شوند.
+
+Rocky:
+
+```bash
+firewall-cmd --state
+firewall-cmd --list-all
+firewall-cmd --add-port=8080/tcp --permanent
+firewall-cmd --reload
+```
+
+Ubuntu:
+
+```bash
+ufw status verbose
+ufw allow 22/tcp
+ufw allow 443/tcp
+```
+
+قبل از تغییر Firewall روی سرور Remote، دسترسی SSH را حفظ کنید.
+
+---
+
+# فصل ۱۰: مدیریت Log و Troubleshooting
+
+## سؤال ۵۱: Logهای سیستم کجا قرار دارند؟
+
+معمولاً در:
+
+```text
+/var/log/
+```
+
+نمونه:
+
+- syslog
+- messages
+- auth.log
+- secure
+- kern.log
+- boot.log
+
+نام و محل Logها به Distribution و تنظیمات Logging بستگی دارد.
+
+## سؤال ۵۲: journalctl چیست؟
+
+ابزار مشاهده Logهای systemd است.
+
+```bash
+journalctl
+journalctl -xe
+journalctl -u nginx
+journalctl -f
+journalctl --since "1 hour ago"
+journalctl -p err
+```
+
+## سؤال ۵۳: چگونه خطای Boot را بررسی می‌کنید؟
+
+```bash
+systemctl --failed
+journalctl -b
+journalctl -b -p err
+```
+
+بررسی Boot قبلی:
+
+```bash
+journalctl -b -1
+```
+
+## سؤال ۵۴: چگونه مشکل یک سرویس را عیب‌یابی می‌کنید؟
+
+مثال Nginx:
+
+```bash
+systemctl status nginx
+nginx -t
+journalctl -u nginx -n 100
+ss -lntp
+curl -v http://127.0.0.1/
+```
+
+مراحل:
+
+1. وضعیت سرویس
+2. اعتبارسنجی Configuration
+3. بررسی Log
+4. بررسی Port
+5. بررسی Permission
+6. بررسی Firewall و Network
+7. بررسی وابستگی‌های سرویس
+
+## سؤال ۵۵: Log Rotation چیست؟
+
+برای جلوگیری از رشد نامحدود فایل‌های Log استفاده می‌شود.
+
+ابزار رایج:
+
+```bash
+logrotate
+```
+
+بررسی تنظیمات:
+
+```bash
+cat /etc/logrotate.conf
+ls /etc/logrotate.d/
+```
+
+اجرای آزمایشی:
+
+```bash
+logrotate -d /etc/logrotate.conf
+```
+
+---
+
+# فصل ۱۱: Bash و Shell Scripting
+
+## سؤال ۵۶: Shebang چیست؟
+
+خط اول Script است که Interpreter مورد استفاده را مشخص می‌کند.
+
+```bash
+#!/usr/bin/env bash
+```
+
+## سؤال ۵۷: چگونه Exit Code را بررسی می‌کنید؟
+
+```bash
+command
+echo $?
+```
+
+کد صفر معمولاً نشان‌دهنده موفقیت و مقدار غیرصفر نشان‌دهنده خطاست.
+
+## سؤال ۵۸: تفاوت $، $@ و $* چیست؟
+
+- `$1`: آرگومان اول
+- `$2`: آرگومان دوم
+- `$@`: تمام آرگومان‌ها با حفظ مرزبندی
+- `$*`: تمام آرگومان‌ها
+- `$#`: تعداد آرگومان‌ها
+- `$?`: Exit Code دستور قبلی
+- `$$`: PID شل فعلی
+
+## سؤال ۵۹: نمونه Script برای بررسی سرویس چیست؟
+
+```bash
+#!/usr/bin/env bash
+
+SERVICE="nginx"
+
+if systemctl is-active --quiet "$SERVICE"; then
+    echo "$SERVICE is running"
+    exit 0
+else
+    echo "$SERVICE is not running"
+    exit 1
+fi
+```
+
+اجرا:
+
+```bash
+chmod +x check-service.sh
+./check-service.sh
+```
+
+## سؤال ۶۰: set -euo pipefail چیست؟
+
+```bash
+set -euo pipefail
+```
+
+- `-e`: خروج در بسیاری از شرایط خطای دستور
+- `-u`: خطا در استفاده از متغیر تعریف‌نشده
+- `pipefail`: شکست Pipeline در صورت شکست دستورهای داخلی
+
+این گزینه‌ها باید با درک رفتار Bash در شرط‌ها، Subshellها و Pipelineها استفاده شوند؛ جایگزین مدیریت صریح خطا نیستند.
+
+## سؤال ۶۱: نمونه Script برای بررسی فضای دیسک چیست؟
+
+```bash
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+THRESHOLD=85
+
+df -P -x tmpfs -x devtmpfs | awk 'NR > 1 {print $5, $6}' |
+while read -r usage mountpoint; do
+    percent="${usage%\%}"
+
+    if (( percent >= THRESHOLD )); then
+        echo "WARNING: $mountpoint usage is ${percent}%"
+    fi
+done
+```
+
+---
+
+# فصل ۱۲: زمان‌بندی و Automation
+
+## سؤال ۶۲: Cron چیست؟
+
+Cron برای اجرای زمان‌بندی‌شده دستورات استفاده می‌شود.
+
+```bash
+crontab -e
+crontab -l
+```
+
+ساختار:
+
+```text
+* * * * * command
+```
+
+ترتیب:
+
+```text
+Minute Hour Day Month Weekday
+```
+
+مثال اجرای روزانه ساعت ۲:
+
+```text
+0 2 * * * /opt/scripts/backup.sh
+```
+
+## سؤال ۶۳: تفاوت Cron و systemd Timer چیست؟
+
+Cron ابزار سنتی زمان‌بندی است.
+
+systemd Timer با Unitهای systemd کار می‌کند و امکاناتی مانند Dependency، Logging و کنترل سرویس را فراهم می‌کند.
+
+## سؤال ۶۴: چگونه اجرای Cron را عیب‌یابی می‌کنید؟
+
+- بررسی Crontab
+- بررسی Permission اسکریپت
+- استفاده از مسیر کامل دستورات
+- بررسی Environment
+- بررسی Log
+- ثبت خروجی و خطا
+
+نمونه:
+
+```text
+0 2 * * * /opt/scripts/backup.sh >> /var/log/backup.log 2>&1
+```
+
+---
+
+# فصل ۱۳: Boot Process و System Recovery
+
+## سؤال ۶۵: مراحل Boot لینوکس چیست؟
+
+به‌صورت کلی:
+
+1. BIOS یا UEFI
+2. Bootloader مانند GRUB
+3. بارگذاری Kernel
+4. اجرای Initramfs
+5. Mount کردن Root Filesystem
+6. اجرای systemd یا Init
+7. راه‌اندازی سرویس‌ها
+
+## سؤال ۶۶: GRUB چیست؟
+
+GRUB Bootloader رایج در بسیاری از Distributionهای لینوکس است.
+
+فایل‌های تنظیمات و روش به‌روزرسانی آن بسته به Distribution متفاوت است.
+
+## سؤال ۶۷: اگر سیستم وارد Emergency Mode شود چه می‌کنید؟
+
+1. پیام خطا را بررسی می‌کنم.
+2. وضعیت Mountها را بررسی می‌کنم.
+3. فایل `/etc/fstab` را بررسی می‌کنم.
+4. UUID و Deviceهای Storage را تطبیق می‌دهم.
+5. خطاهای Filesystem را بررسی می‌کنم.
+6. پس از اصلاح، Boot را مجدداً تست می‌کنم.
+
+دستورات:
+
+```bash
+cat /etc/fstab
+blkid
+lsblk -f
+journalctl -xb
+```
+
+---
+
+# فصل ۱۴: Storage و LVM
+
+## سؤال ۶۸: LVM چیست؟
+
+Logical Volume Manager لایه‌ای برای مدیریت انعطاف‌پذیر Storage فراهم می‌کند.
+
+اجزای اصلی:
+
+- PV: Physical Volume
+- VG: Volume Group
+- LV: Logical Volume
+
+## سؤال ۶۹: چگونه LVM را بررسی می‌کنید؟
+
+```bash
+pvs
+vgs
+lvs
+lsblk
+```
+
+## سؤال ۷۰: مراحل ایجاد LVM چیست؟
+
+نمونه:
+
+```bash
+pvcreate /dev/sdb
+vgcreate vg_data /dev/sdb
+lvcreate -L 20G -n lv_app vg_data
+```
+
+ساخت Filesystem:
+
+```bash
+mkfs.xfs /dev/vg_data/lv_app
+```
+
+Mount:
+
+```bash
+mkdir -p /data
+mount /dev/vg_data/lv_app /data
+```
+
+## سؤال ۷۱: چگونه LV را افزایش می‌دهید؟
+
+نمونه افزایش 10GB:
+
+```bash
+lvextend -L +10G /dev/vg_data/lv_app
+```
+
+برای XFS:
+
+```bash
+xfs_growfs /data
+```
+
+برای ext4:
+
+```bash
+resize2fs /dev/vg_data/lv_app
+```
+
+توجه: افزایش Logical Volume و افزایش Filesystem دو عملیات جدا هستند.
+
+## سؤال ۷۲: تفاوت LVM و RAID چیست؟
+
+RAID برای ترکیب دیسک‌ها با اهدافی مانند افزونگی یا Performance استفاده می‌شود.
+
+LVM برای مدیریت منطقی و انعطاف‌پذیر فضای Storage استفاده می‌شود.
+
+این دو می‌توانند در یک معماری با هم استفاده شوند.
+
+---
+
+# فصل ۱۵: Firewall و Linux Security
+
+## سؤال ۷۳: Hardening لینوکس شامل چه مواردی است؟
+
+- غیرفعال کردن سرویس‌های غیرضروری
+- محدود کردن دسترسی SSH
+- استفاده از کلید SSH
+- تنظیم Firewall
+- به‌روزرسانی امنیتی
+- فعال‌سازی SELinux یا AppArmor
+- مدیریت کاربران و گروه‌ها
+- محدود کردن sudo
+- کنترل Permission فایل‌ها
+- مانیتورینگ و Audit
+- مدیریت امن Secrets
+
+## سؤال ۷۴: چگونه پورت‌های غیرضروری را شناسایی می‌کنید؟
+
+```bash
+ss -tulpen
+```
+
+سپس Process مربوط به هر Port و نیاز واقعی آن سرویس را بررسی می‌کنیم.
+
+## سؤال ۷۵: Fail2ban چیست؟
+
+ابزاری برای شناسایی الگوهای تکراری ناموفق در سرویس‌هایی مانند SSH و اعمال محدودیت روی مبدأهای مشکوک است.
+
+```bash
+fail2ban-client status
+fail2ban-client status sshd
+```
+
+---
+
+# فصل ۱۶: سرویس‌های سازمانی
+
+## سؤال ۷۶: چگونه Nginx را عیب‌یابی می‌کنید؟
+
+```bash
+nginx -t
+systemctl status nginx
+journalctl -u nginx
+ss -lntp
+curl -I http://127.0.0.1/
+```
+
+موارد مهم:
+
+- Syntax تنظیمات
+- Port Binding
+- Permission
+- Firewall
+- Upstream Availability
+- TLS Certificate
+- DNS
+
+## سؤال ۷۷: چگونه وضعیت SSH را بررسی می‌کنید؟
+
+```bash
+systemctl status sshd
+ss -lntp | grep ':22'
+journalctl -u sshd
+```
+
+در Ubuntu نام Unit ممکن است `ssh` باشد.
+
+## سؤال ۷۸: چگونه یک سرویس را در Startup فعال می‌کنید؟
+
+```bash
+systemctl enable nginx
+systemctl is-enabled nginx
+```
+
+---
+
+# فصل ۱۷: مانیتورینگ و Performance Tuning
+
+## سؤال ۷۹: چه ابزارهایی برای مانیتورینگ لینوکس استفاده می‌کنید؟
+
+| ابزار | کاربرد |
+|---|---|
+| top | CPU و Memory |
+| htop | نمایش تعاملی Processها |
+| vmstat | Memory و System Activity |
+| iostat | Disk I/O |
+| sar | تاریخچه Performance |
+| pidstat | مصرف منابع Process |
+| ss | وضعیت Socket |
+| iotop | مصرف I/O Processها |
+| free | وضعیت حافظه |
+
+## سؤال ۸۰: چگونه Disk I/O را بررسی می‌کنید؟
+
+```bash
+iostat -xz 1
+```
+
+پارامترهای مهم:
+
+- IOPS
+- Throughput
+- await
+- svctm در ابزارهای قدیمی‌تر
+- %util
+
+تفسیر باید با نوع Storage، Queue و Workload انجام شود.
+
+## سؤال ۸۱: چگونه Bottleneck سیستم را پیدا می‌کنید؟
+
+ابتدا مشخص می‌کنم مشکل CPU، Memory، Disk I/O یا Network است.
+
+```bash
+uptime
+free -h
+vmstat 1
+iostat -xz 1
+top
+ss -s
+```
+
+سپس Process یا سرویس عامل مشکل را پیدا می‌کنم.
+
+---
+
+# فصل ۱۸: Backup و Disaster Recovery
+
+## سؤال ۸۲: چه روش‌هایی برای Backup لینوکس وجود دارد؟
+
+- File-level Backup
+- Block-level Backup
+- Filesystem Snapshot
+- Database Backup
+- Application-consistent Backup
+- Full و Incremental Backup
+
+## سؤال ۸۳: تفاوت RPO و RTO چیست؟
+
+RPO حداکثر میزان قابل‌قبول از دست رفتن داده را مشخص می‌کند.
+
+RTO حداکثر زمان قابل‌قبول برای بازگرداندن سرویس را مشخص می‌کند.
+
+مثال:
+
+اگر RPO برابر 15 دقیقه باشد، هدف این است که در حادثه بیش از 15 دقیقه داده از دست نرود.
+
+اگر RTO برابر 2 ساعت باشد، هدف بازیابی سرویس در کمتر از 2 ساعت است.
+
+## سؤال ۸۴: آیا Snapshot جایگزین Backup است؟
+
+خیر.
+
+Snapshot معمولاً به Storage یا همان زیرساخت وابسته است و ممکن است در خرابی کامل Storage قابل بازیابی نباشد.
+
+Backup باید در محل مستقل و با Restore Test منظم نگهداری شود.
+
+---
+
+# فصل ۱۹: سناریوهای عملی مصاحبه Senior
+
+## سناریو ۱: سرور Linux پاسخ‌گویی کندی دارد.
+
+**سؤال:** مدیر برنامه اعلام می‌کند سرور بسیار کند شده است. چه می‌کنید؟
+
+**پاسخ مورد انتظار:**
+
+مرحله اول: بررسی Load و Uptime
+
+```bash
+uptime
+top
+```
+
+مرحله دوم: بررسی CPU
+
+```bash
+mpstat -P ALL 1
+pidstat 1
+```
+
+مرحله سوم: بررسی Memory
+
+```bash
+free -h
+vmstat 1
+```
+
+مرحله چهارم: بررسی Disk I/O
+
+```bash
+iostat -xz 1
+```
+
+مرحله پنجم: بررسی Network
+
+```bash
+ss -s
+ip -s link
+```
+
+در پایان، عامل اصلی را با شواهد مشخص می‌کنم و قبل از Restart یا Kill کردن Process، اثر عملیات را ارزیابی می‌کنم.
+
+## سناریو ۲: فضای /var پر شده است.
+
+**پاسخ مورد انتظار:**
+
+```bash
+df -hT
+du -xhd1 /var
+find /var -type f -size +500M
+lsof +L1
+```
+
+سپس مشخص می‌کنم مشکل از Log، فایل موقت، فایل حذف‌شده باز، یا رشد داده برنامه است.
+
+پاک‌سازی بدون شناسایی مالک فایل و نیاز سرویس انجام نمی‌شود.
+
+## سناریو ۳: سرویس Nginx اجرا نمی‌شود.
+
+```bash
+systemctl status nginx
+nginx -t
+journalctl -u nginx -n 100
+ss -lntp
+```
+
+موارد بررسی:
+
+- خطای Configuration
+- اشغال بودن Port
+- Permission
+- Certificate
+- دسترسی به Upstream
+- SELinux
+- Firewall
+
+## سناریو ۴: امکان SSH به سرور وجود ندارد.
+
+بررسی از سمت Client:
+
+```bash
+ssh -vvv user@SERVER
+nc -zv SERVER 22
+```
+
+بررسی از سمت سرور از طریق Console:
+
+```bash
+systemctl status sshd
+ss -lntp | grep ':22'
+journalctl -u sshd
+```
+
+سپس Firewall، Route، Authentication، Permission کلید و تنظیمات SSH بررسی می‌شود.
+
+## سناریو ۵: سیستم پس از Restart بالا نمی‌آید.
+
+بررسی:
+
+```bash
+journalctl -xb
+cat /etc/fstab
+lsblk -f
+blkid
+```
+
+موارد محتمل:
+
+- اشتباه در fstab
+- UUID نامعتبر
+- خرابی Filesystem
+- مشکل Storage
+- خطای GRUB
+- مشکل Initramfs
+
+## سناریو ۶: Memory سیستم به‌شدت مصرف شده است.
+
+```bash
+free -h
+ps aux --sort=-%mem | head
+vmstat 1
+journalctl -k | grep -i oom
+```
+
+باید مشخص شود مصرف حافظه طبیعی، Cache، Memory Leak یا فشار ناشی از Process خاص است.
+
+## سناریو ۷: یک Port در شبکه قابل دسترسی نیست.
+
+روی سرور:
+
+```bash
+ss -lntp
+```
+
+از Client:
+
+```bash
+nc -zv SERVER PORT
+curl -v http://SERVER:PORT/
+```
+
+سپس Firewall، Route، Listener، DNS و Network ACL بررسی می‌شود.
+
+## سناریو ۸: فضای دیسک پر است اما فایل بزرگی پیدا نمی‌شود.
+
+```bash
+df -h
+du -xhd1 /
+lsof +L1
+```
+
+یکی از علت‌های مهم، فایل حذف‌شده‌ای است که هنوز Process آن را باز نگه داشته است.
+
+## سناریو ۹: بعد از تغییر تنظیمات SSH دسترسی قطع شده است.
+
+از Console یا مسیر دسترسی جایگزین وارد می‌شوم.
+
+```bash
+sshd -t
+systemctl status sshd
+journalctl -u sshd
+```
+
+تنظیمات را اصلاح می‌کنم و قبل از Reload، صحت Syntax را بررسی می‌کنم.
+
+## سناریو ۱۰: سرور در ساعت مشخصی دچار کندی می‌شود.
+
+بررسی:
+
+- Cron Jobs
+- Backup Jobs
+- Batch Processes
+- Disk I/O
+- Scheduled Scans
+- Database Jobs
+- Network Traffic
+
+ابزارها:
+
+```bash
+crontab -l
+systemctl list-timers
+sar -u
+sar -r
+sar -d
+```
+
+هدف، یافتن ارتباط زمانی بین Job و افت Performance است.
+
+---
+
+# فصل ۲۰: دستورات ضروری مدیر سیستم
+
+## اطلاعات سیستم
+
+```bash
+uname -a
+hostnamectl
+cat /etc/os-release
+uptime
+date
+timedatectl
+```
+
+## Process و Service
+
+```bash
+ps aux
+top
+pgrep -a nginx
+systemctl status nginx
+systemctl restart nginx
+systemctl --failed
+```
+
+## Disk و Filesystem
+
+```bash
+lsblk -f
+blkid
+df -hT
+du -sh *
+mount
+findmnt
+```
+
+## Memory و Performance
+
+```bash
+free -h
+vmstat 1
+iostat -xz 1
+pidstat 1
+mpstat -P ALL 1
+```
+
+## Network
+
+```bash
+ip addr
+ip route
+ss -tulnp
+ping SERVER
+traceroute SERVER
+dig DOMAIN
+curl -v URL
+tcpdump -i eth0
+```
+
+## Log
+
+```bash
+journalctl -xe
+journalctl -u SERVICE
+journalctl -f
+dmesg -T
+```
+
+## User و Permission
+
+```bash
+id
+who
+w
+last
+chmod
+chown
+getent passwd
+getent group
+```
+
+## Package Management
+
+```bash
+apt update
+apt upgrade
+apt install PACKAGE
+dnf check-update
+dnf upgrade
+dnf install PACKAGE
+```
+
+---
+
+# معیار ارزیابی مصاحبه‌شونده
+
+| سطح | انتظار |
+|---|---|
+| Junior | شناخت دستورات، فایل‌ها، کاربران و سرویس‌ها |
+| Mid-Level | مدیریت سرویس‌ها، شبکه، Storage و Troubleshooting |
+| Senior | تحلیل Performance، امنیت، Automation و Incident Management |
+| Expert | معماری سازمانی، HA، DR، Capacity Planning و Root Cause Analysis |
+
+## معیار پاسخ خوب در مصاحبه
+
+داوطلب Senior نباید فقط دستور را حفظ باشد. باید بتواند:
+
+1. مسئله را دقیق تعریف کند.
+2. اطلاعات لازم را جمع‌آوری کند.
+3. فرضیه‌های مختلف را بررسی کند.
+4. علت اصلی را با شواهد پیدا کند.
+5. راهکار کم‌ریسک انتخاب کند.
+6. اثر تغییر را ارزیابی کند.
+7. نتیجه را مستند کند.
+8. از تکرار حادثه جلوگیری کند.
+
+---
+
+# پایان راهنمای مصاحبه Linux
+
+این سند یک چارچوب مصاحبه عملی برای Linux System Administrator و DevOps Engineer است. برای ارزیابی دقیق سطح Senior، از سناریوهای عملی و درخواست توضیح تصمیم‌های فنی داوطلب استفاده کنید.
