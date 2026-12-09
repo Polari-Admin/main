@@ -1,0 +1,2229 @@
+
+# راهنمای جامع مصاحبه Prometheus و Grafana
+## نسخه فارسی – ویژه System Administrator، DevOps و SRE
+
+این مستند برای آمادگی مصاحبه‌های فنی از سطح Junior تا Senior و Expert تهیه شده است. تمرکز اصلی بر نصب، راه‌اندازی، مدیریت، نگهداری، امنیت، مانیتورینگ زیرساخت، معماری سازمانی، High Availability و عیب‌یابی در محیط Production است.
+
+---
+
+# فهرست مطالب
+
+1. مفاهیم Monitoring و Observability
+2. معماری Prometheus
+3. نصب و راه‌اندازی Prometheus
+4. مدیریت و پیکربندی Prometheus
+5. Metric، Label و Cardinality
+6. Exporter و Service Discovery
+7. زبان PromQL
+8. Recording Rules و Alerting Rules
+9. Alertmanager
+10. TSDB و Storage
+11. نصب و مدیریت Grafana
+12. Dashboard و Panel
+13. Data Source و Variables
+14. Provisioning
+15. امنیت و Hardening
+16. Backup و Restore
+17. مانیتورینگ Linux و Docker
+18. مانیتورینگ سرویس‌های سازمانی
+19. مانیتورینگ Kubernetes
+20. معماری HA و Scalability
+21. Troubleshooting
+22. سناریوهای مصاحبه Senior و Expert
+23. چک‌لیست Production
+
+---
+
+# 1. مفاهیم Monitoring و Observability
+
+## سؤال 1: Monitoring چیست؟
+
+**پاسخ:**
+
+Monitoring فرآیند جمع‌آوری، ذخیره‌سازی، تحلیل و نمایش اطلاعات مربوط به وضعیت سیستم‌ها و سرویس‌ها است.
+
+در یک زیرساخت سازمانی، Monitoring باید بتواند موارد زیر را بررسی کند:
+
+- وضعیت CPU
+- مصرف RAM
+- فضای Disk
+- Disk I/O
+- Network Traffic
+- وضعیت سرویس‌ها
+- تعداد درخواست‌ها
+- نرخ خطاها
+- زمان پاسخ‌گویی
+- وضعیت Application
+- سلامت دیتابیس‌ها
+- وضعیت Queueها
+- وضعیت Kubernetes
+
+هدف Monitoring فقط نمایش نمودار نیست؛ بلکه باید قبل از ایجاد اختلال جدی، نشانه‌های مشکل را شناسایی کند.
+
+## سؤال 2: تفاوت Monitoring و Observability چیست؟
+
+**پاسخ:**
+
+Monitoring معمولاً بر اساس Metricها و شرایط از پیش تعریف‌شده وضعیت سیستم را بررسی می‌کند.
+
+Observability توانایی درک وضعیت داخلی سیستم از طریق خروجی‌های آن است.
+
+سه بخش اصلی Observability عبارت‌اند از:
+
+1. Metrics
+2. Logs
+3. Traces
+
+مثال:
+
+اگر یک Application کند شده باشد:
+
+- Metrics نشان می‌دهد CPU یا Latency افزایش پیدا کرده است.
+- Logs علت خطا را مشخص می‌کند.
+- Traces نشان می‌دهد کدام سرویس در زنجیره درخواست باعث تأخیر شده است.
+
+## سؤال 3: تفاوت Metrics و Logs چیست؟
+
+**پاسخ:**
+
+Metrics داده‌های عددی و زمان‌محور هستند.
+
+مثال:
+
+- CPU Usage
+- Memory Usage
+- Request Count
+- Request Latency
+
+Logs رویدادهای ثبت‌شده توسط سیستم یا Application هستند.
+
+مثال:
+
+```text
+2026-12-09 10:15:00 ERROR Database connection timeout
+```
+
+Metrics برای بررسی روندها و Alerting مناسب‌ترند؛ Logs برای بررسی جزئیات رخدادها.
+
+## سؤال 4: چهار شاخص اصلی Monitoring در معماری SRE چیست؟
+
+**پاسخ:**
+
+چهار Golden Signals عبارت‌اند از:
+
+| شاخص | مفهوم |
+|---|---|
+| Latency | زمان پاسخ‌گویی |
+| Traffic | میزان درخواست‌ها |
+| Errors | نرخ خطا |
+| Saturation | میزان اشباع منابع |
+
+علاوه بر این موارد، Availability نیز برای سرویس‌های سازمانی اهمیت زیادی دارد.
+
+---
+
+# 2. معماری Prometheus
+
+## سؤال 1: Prometheus چیست؟
+
+**پاسخ:**
+
+Prometheus یک سیستم Open Source برای جمع‌آوری و ذخیره‌سازی Time-Series Metrics است.
+
+قابلیت‌های اصلی:
+
+- جمع‌آوری Metric
+- ذخیره‌سازی داده‌های زمانی
+- Query با PromQL
+- تعریف Alert
+- Service Discovery
+- اتصال به Exporterها
+- ارسال داده با Remote Write
+- Federation
+
+## سؤال 2: معماری Prometheus از چه اجزایی تشکیل شده است؟
+
+**پاسخ:**
+
+اجزای اصلی:
+
+### Prometheus Server
+
+مسئول:
+
+- Scrape کردن Targetها
+- ذخیره Metricها
+- اجرای PromQL
+- ارزیابی Ruleها
+
+### Exporter
+
+اطلاعات سیستم یا نرم‌افزار را به فرمت Prometheus تبدیل می‌کند.
+
+مثال:
+
+- Node Exporter
+- Blackbox Exporter
+- Redis Exporter
+- RabbitMQ Metrics
+- PostgreSQL Exporter
+
+### Alertmanager
+
+مسئول:
+
+- دریافت Alert
+- Grouping
+- Deduplication
+- Routing
+- Inhibition
+- Silence
+- ارسال Notification
+
+### Pushgateway
+
+برای دریافت Metric از بعضی Jobهای کوتاه‌مدت استفاده می‌شود.
+
+Pushgateway جایگزین عمومی مدل Pull نیست.
+
+### Grafana
+
+برای Visualization و ساخت Dashboard استفاده می‌شود و بخشی از هسته Prometheus نیست.
+
+## سؤال 3: مدل Pull در Prometheus چگونه کار می‌کند؟
+
+**پاسخ:**
+
+Prometheus در بازه‌های زمانی مشخص به Endpoint مربوط به Exporter درخواست HTTP ارسال می‌کند.
+
+Exporter اطلاعات را معمولاً از مسیر زیر ارائه می‌دهد:
+
+```text
+http://server-ip:9100/metrics
+```
+
+Prometheus اطلاعات را دریافت کرده و در TSDB ذخیره می‌کند.
+
+بنابراین برخلاف برخی Monitoring Systemها، در معماری معمول Prometheus، خود Prometheus مسئول جمع‌آوری داده است.
+
+## سؤال 4: Metricها چگونه از سیستم به Grafana می‌رسند؟
+
+**پاسخ:**
+
+مسیر کلی به شکل زیر است:
+
+```text
+Linux / Application
+        |
+        v
+Exporter
+        |
+        v
+Prometheus Scrape
+        |
+        v
+Prometheus TSDB
+        |
+        v
+PromQL
+        |
+        v
+Grafana Dashboard
+```
+
+مسیر Alert:
+
+```text
+Prometheus
+     |
+     v
+Alerting Rules
+     |
+     v
+Alertmanager
+     |
+     v
+Email / Webhook / Slack / On-call
+```
+
+## سؤال 5: تفاوت Prometheus و Grafana چیست؟
+
+**پاسخ:**
+
+| Prometheus | Grafana |
+|---|---|
+| جمع‌آوری Metric | نمایش اطلاعات |
+| ذخیره Time-Series | اتصال به Data Source |
+| اجرای PromQL | نمایش Query |
+| تعریف Alert Rule | ساخت Dashboard |
+| Service Discovery | Visualization |
+
+Grafana می‌تواند به منابع داده مختلفی متصل شود؛ بنابراین فقط محدود به Prometheus نیست.
+
+---
+
+# 3. نصب و راه‌اندازی Prometheus
+
+## سؤال 1: برای نصب Prometheus چه پیش‌نیازهایی لازم است؟
+
+**پاسخ:**
+
+- Linux Server
+- CPU و RAM متناسب با تعداد Time Series
+- فضای ذخیره‌سازی مناسب
+- دسترسی شبکه به Exporterها
+- کاربر اختصاصی
+- پیکربندی Firewall
+- برنامه Backup
+- مشخص بودن Retention
+
+در محیط Production باید ظرفیت بر اساس تعداد Active Time Series و نرخ ورود Sample محاسبه شود.
+
+## سؤال 2: ایجاد User اختصاصی چگونه انجام می‌شود؟
+
+```bash
+sudo useradd \
+  --system \
+  --no-create-home \
+  --shell /usr/sbin/nologin \
+  prometheus
+```
+
+ساخت مسیرها:
+
+```bash
+sudo mkdir -p /etc/prometheus
+sudo mkdir -p /var/lib/prometheus
+```
+
+تنظیم مالکیت:
+
+```bash
+sudo chown -R prometheus:prometheus /etc/prometheus
+sudo chown -R prometheus:prometheus /var/lib/prometheus
+```
+
+## سؤال 3: فایل اصلی Configuration کجاست؟
+
+در نصب متداول باینری:
+
+```text
+/etc/prometheus/prometheus.yml
+```
+
+نمونه Configuration:
+
+```yaml
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+  scrape_timeout: 10s
+
+  external_labels:
+    environment: production
+    site: dc1
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager01.example.local:9093
+
+scrape_configs:
+
+  - job_name: prometheus
+
+    static_configs:
+      - targets:
+          - localhost:9090
+
+  - job_name: node
+
+    static_configs:
+      - targets:
+          - linux01.example.local:9100
+          - linux02.example.local:9100
+```
+
+## سؤال 4: فایل Systemd برای Prometheus چگونه ساخته می‌شود؟
+
+مسیر:
+
+```text
+/etc/systemd/system/prometheus.service
+```
+
+محتوا:
+
+```ini
+[Unit]
+Description=Prometheus Monitoring
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=prometheus
+Group=prometheus
+Type=simple
+
+ExecStart=/usr/local/bin/prometheus \
+  --config.file=/etc/prometheus/prometheus.yml \
+  --storage.tsdb.path=/var/lib/prometheus \
+  --storage.tsdb.retention.time=15d \
+  --web.listen-address=127.0.0.1:9090
+
+Restart=on-failure
+RestartSec=5
+
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
+```
+
+نکته: اگر Grafana روی سرور دیگری قرار دارد، Bind Address و Firewall باید متناسب با معماری شبکه تنظیم شوند. استفاده از `127.0.0.1` دسترسی Remote را ممکن نمی‌کند.
+
+## سؤال 5: راه‌اندازی سرویس چگونه انجام می‌شود؟
+
+```bash
+sudo systemctl daemon-reload
+
+sudo systemctl enable prometheus
+
+sudo systemctl start prometheus
+
+sudo systemctl status prometheus
+```
+
+مشاهده Log:
+
+```bash
+sudo journalctl -u prometheus -f
+```
+
+## سؤال 6: چگونه Configuration را اعتبارسنجی می‌کنید؟
+
+```bash
+promtool check config /etc/prometheus/prometheus.yml
+```
+
+بررسی Ruleها:
+
+```bash
+promtool check rules /etc/prometheus/rules/*.yml
+```
+
+بررسی Health:
+
+```bash
+curl http://127.0.0.1:9090/-/healthy
+```
+
+بررسی Ready:
+
+```bash
+curl http://127.0.0.1:9090/-/ready
+```
+
+---
+
+# 4. مدیریت و پیکربندی Prometheus
+
+## سؤال 1: scrape_interval چیست؟
+
+**پاسخ:**
+
+مدت زمانی است که Prometheus برای جمع‌آوری Metric از Targetها صبر می‌کند.
+
+مثال:
+
+```yaml
+global:
+  scrape_interval: 30s
+```
+
+یعنی Prometheus تقریباً هر 30 ثانیه از Targetها Scrape انجام می‌دهد.
+
+هرچه این مقدار کمتر باشد:
+
+- داده‌ها جدیدتر خواهند بود.
+- تعداد درخواست‌ها بیشتر می‌شود.
+- فشار روی Exporter افزایش پیدا می‌کند.
+- تعداد Sampleهای ورودی افزایش پیدا می‌کند.
+
+## سؤال 2: تفاوت scrape_interval و evaluation_interval چیست؟
+
+**پاسخ:**
+
+` scrape_interval ` زمان جمع‌آوری Metric است.
+
+` evaluation_interval ` زمان ارزیابی Recording Rule و Alerting Rule است.
+
+## سؤال 3: scrape_timeout چیست؟
+
+**پاسخ:**
+
+حداکثر زمانی است که Prometheus برای دریافت پاسخ Scrape منتظر می‌ماند.
+
+این مقدار نباید از `scrape_interval` بیشتر باشد.
+
+## سؤال 4: چگونه Configuration را Reload می‌کنید؟
+
+در صورت فعال بودن Lifecycle Endpoint:
+
+```bash
+curl -X POST http://127.0.0.1:9090/-/reload
+```
+
+فعال‌کردن Lifecycle Endpoint باید با کنترل دسترسی انجام شود.
+
+روش دیگر Restart کنترل‌شده سرویس است:
+
+```bash
+sudo systemctl restart prometheus
+```
+
+قبل از Restart حتماً Configuration را Validate کنید.
+
+## سؤال 5: Target و Job چه تفاوتی دارند؟
+
+**پاسخ:**
+
+Job یک گروه منطقی از Targetهای مشابه است.
+
+Target یک Endpoint مشخص است که Prometheus آن را Scrape می‌کند.
+
+مثال:
+
+```yaml
+- job_name: linux-servers
+
+  static_configs:
+    - targets:
+        - 10.10.10.10:9100
+        - 10.10.10.11:9100
+```
+
+در این مثال یک Job و دو Target داریم.
+
+---
+
+# 5. Metric، Label و Cardinality
+
+## سؤال 1: انواع Metric در Prometheus کدام‌اند؟
+
+**پاسخ:**
+
+### Counter
+
+مقداری که معمولاً افزایش می‌یابد و در صورت Restart ممکن است Reset شود.
+
+مثال:
+
+```text
+http_requests_total
+```
+
+### Gauge
+
+مقداری که می‌تواند افزایش یا کاهش پیدا کند.
+
+مثال:
+
+```text
+node_memory_MemAvailable_bytes
+```
+
+### Histogram
+
+برای اندازه‌گیری توزیع مقادیر استفاده می‌شود.
+
+مثال:
+
+- Request Duration
+- Response Size
+
+### Summary
+
+برای محاسبه Quantile در سمت Instrumentation استفاده می‌شود. تجمیع Quantileهای Summary بین Instanceها محدودیت دارد.
+
+## سؤال 2: تفاوت Counter و Gauge چیست؟
+
+**پاسخ:**
+
+Counter برای شمارش رخدادهای تجمعی است.
+
+Gauge برای مقدار لحظه‌ای استفاده می‌شود.
+
+برای Counter معمولاً از توابع زیر استفاده می‌کنیم:
+
+```promql
+rate()
+increase()
+```
+
+## سؤال 3: Label چیست؟
+
+**پاسخ:**
+
+Label برای دسته‌بندی و تفکیک Time Series استفاده می‌شود.
+
+مثال:
+
+```text
+http_requests_total{
+  method="GET",
+  status="200",
+  instance="server01"
+}
+```
+
+## سؤال 4: Cardinality چیست؟
+
+**پاسخ:**
+
+تعداد Time Seriesهای یکتاست.
+
+هر ترکیب Metric Name و Labelها یک Time Series مستقل ایجاد می‌کند.
+
+مثلاً اگر Label زیر را داشته باشیم:
+
+```text
+user_id="123456"
+```
+
+و تعداد کاربران بسیار زیاد باشد، Cardinality به‌شدت افزایش پیدا می‌کند.
+
+نتیجه:
+
+- مصرف RAM بالا می‌رود.
+- فضای Disk افزایش پیدا می‌کند.
+- Queryها کند می‌شوند.
+- فشار روی TSDB افزایش می‌یابد.
+
+## سؤال 5: چه Labelهایی خطرناک هستند؟
+
+**پاسخ:**
+
+Labelهایی که تعداد مقادیر یکتای بسیار زیادی دارند:
+
+- User ID
+- Request ID
+- Transaction ID
+- Session ID
+- URL کامل با شناسه‌های متغیر
+
+این اطلاعات معمولاً باید در Logs یا Traces نگهداری شوند، نه Metric Labelها.
+
+---
+
+# 6. Exporter و Service Discovery
+
+## سؤال 1: Exporter چیست؟
+
+**پاسخ:**
+
+Exporter اطلاعات یک سیستم یا Application را به فرمت Prometheus تبدیل می‌کند.
+
+نمونه‌ها:
+
+| Exporter | کاربرد |
+|---|---|
+| Node Exporter | Linux |
+| Blackbox Exporter | HTTP، TCP، DNS |
+| Redis Exporter | Redis |
+| PostgreSQL Exporter | PostgreSQL |
+| Windows Exporter | Windows |
+| cAdvisor | Container Metrics |
+
+## سؤال 2: Node Exporter چه اطلاعاتی ارائه می‌دهد؟
+
+**پاسخ:**
+
+- CPU
+- RAM
+- Swap
+- Filesystem
+- Disk I/O
+- Network
+- Load Average
+- Kernel Metrics
+
+پورت پیش‌فرض:
+
+```text
+9100
+```
+
+Endpoint:
+
+```text
+http://server-ip:9100/metrics
+```
+
+## سؤال 3: چگونه وضعیت Node Exporter را بررسی می‌کنید؟
+
+```bash
+systemctl status node_exporter
+```
+
+بررسی پورت:
+
+```bash
+ss -lntp | grep 9100
+```
+
+بررسی Metric:
+
+```bash
+curl http://localhost:9100/metrics
+```
+
+بررسی Firewall:
+
+```bash
+sudo firewall-cmd --list-ports
+```
+
+## سؤال 4: Blackbox Exporter چیست؟
+
+**پاسخ:**
+
+برای بررسی دسترسی سرویس‌ها از دید شبکه استفاده می‌شود.
+
+قابلیت‌ها:
+
+- HTTP Probe
+- HTTPS Probe
+- TCP Probe
+- DNS Probe
+- ICMP Probe در صورت پشتیبانی و مجوز
+
+مثال کاربرد:
+
+بررسی اینکه یک سایت واقعاً از دید Prometheus قابل دسترسی است یا خیر.
+
+## سؤال 5: Service Discovery چیست؟
+
+**پاسخ:**
+
+مکانیزمی برای شناسایی خودکار Targetها است.
+
+روش‌های متداول:
+
+- Static Configuration
+- File Service Discovery
+- DNS Service Discovery
+- Kubernetes Service Discovery
+- Consul Service Discovery
+
+## سؤال 6: تفاوت relabel_configs و metric_relabel_configs چیست؟
+
+**پاسخ:**
+
+`relabel_configs` قبل از Scrape روی Targetها اعمال می‌شود.
+
+`metric_relabel_configs` بعد از دریافت Metricها و قبل از ذخیره‌سازی روی Sampleها اعمال می‌شود.
+
+---
+
+# 7. زبان PromQL
+
+## سؤال 1: PromQL چیست؟
+
+**پاسخ:**
+
+PromQL زبان Query اختصاصی Prometheus است که برای استخراج و تحلیل Time-Series Metrics استفاده می‌شود.
+
+## سؤال 2: وضعیت Targetها را چگونه بررسی می‌کنید؟
+
+```promql
+up
+```
+
+مقدار 1 یعنی Scrape موفق بوده است.
+
+مقدار 0 یعنی Scrape ناموفق بوده است.
+
+## سؤال 3: نرخ درخواست‌ها در پنج دقیقه اخیر؟
+
+```promql
+rate(http_requests_total[5m])
+```
+
+## سؤال 4: تفاوت rate و irate چیست؟
+
+**پاسخ:**
+
+`rate()` نرخ متوسط افزایش Counter را در یک بازه زمانی محاسبه می‌کند.
+
+`irate()` بر اساس دو Sample آخر محاسبه می‌شود و نوسان بیشتری دارد.
+
+برای Dashboard و Alert معمولاً `rate()` انتخاب مناسب‌تری است.
+
+## سؤال 5: افزایش Counter در یک ساعت؟
+
+```promql
+increase(http_requests_total[1h])
+```
+
+## سؤال 6: محاسبه CPU Usage
+
+```promql
+100 * (
+  1 - avg by (instance) (
+    rate(
+      node_cpu_seconds_total{
+        mode="idle"
+      }[5m]
+    )
+  )
+)
+```
+
+## سؤال 7: محاسبه Memory Usage
+
+```promql
+100 * (
+  1 -
+  node_memory_MemAvailable_bytes
+  /
+  node_memory_MemTotal_bytes
+)
+```
+
+## سؤال 8: محاسبه Disk Usage
+
+```promql
+100 * (
+  1 -
+  node_filesystem_avail_bytes
+  /
+  node_filesystem_size_bytes
+)
+```
+
+در محیط واقعی باید Filesystemهای مجازی و غیرضروری فیلتر شوند.
+
+## سؤال 9: محاسبه Network Receive Rate
+
+```promql
+rate(
+  node_network_receive_bytes_total[5m]
+)
+```
+
+## سؤال 10: محاسبه Network Transmit Rate
+
+```promql
+rate(
+  node_network_transmit_bytes_total[5m]
+)
+```
+
+## سؤال 11: محاسبه P95 Latency
+
+```promql
+histogram_quantile(
+  0.95,
+  sum by (le, job) (
+    rate(
+      http_request_duration_seconds_bucket[5m]
+    )
+  )
+)
+```
+
+## سؤال 12: محاسبه HTTP Error Rate
+
+```promql
+100 *
+sum(
+  rate(
+    http_requests_total{
+      status=~"5.."
+    }[5m]
+  )
+)
+/
+sum(
+  rate(
+    http_requests_total[5m]
+  )
+)
+```
+
+## سؤال 13: تفاوت sum by و sum without چیست؟
+
+**پاسخ:**
+
+مثال:
+
+```promql
+sum by (job)
+```
+
+فقط Label مربوط به Job را نگه می‌دارد.
+
+```promql
+sum without (instance)
+```
+
+تمام Labelها به‌جز Instance را نگه می‌دارد.
+
+## سؤال 14: چرا Query مقدار No Data برمی‌گرداند؟
+
+**پاسخ:**
+
+دلایل متداول:
+
+- Metric وجود ندارد.
+- Label اشتباه است.
+- Target Down است.
+- Time Range اشتباه است.
+- داده در بازه Retention نیست.
+- ساعت سیستم‌ها اختلاف دارد.
+- تعداد Sampleها برای تابع انتخابی کافی نیست.
+
+---
+
+# 8. Recording Rules و Alerting Rules
+
+## سؤال 1: Recording Rule چیست؟
+
+**پاسخ:**
+
+برای ذخیره نتیجه Queryهای پرتکرار یا سنگین استفاده می‌شود.
+
+مثال:
+
+```yaml
+groups:
+  - name: node-recording-rules
+
+    interval: 30s
+
+    rules:
+
+      - record: instance:node_cpu_utilisation:rate5m
+
+        expr: |
+          100 * (
+            1 -
+            avg by (instance) (
+              rate(
+                node_cpu_seconds_total{
+                  mode="idle"
+                }[5m]
+              )
+            )
+          )
+```
+
+مزایا:
+
+- کاهش فشار Query
+- افزایش سرعت Dashboard
+- ساده‌تر شدن Alertها
+
+## سؤال 2: Alerting Rule چیست؟
+
+**پاسخ:**
+
+شرطی است که در صورت برقرار بودن، Alert ایجاد می‌کند.
+
+مثال:
+
+```yaml
+groups:
+  - name: infrastructure-alerts
+
+    rules:
+
+      - alert: InstanceDown
+
+        expr: up == 0
+
+        for: 5m
+
+        labels:
+          severity: critical
+
+        annotations:
+          summary: "Instance is down"
+
+          description: "Target {{ $labels.instance }} is unavailable."
+```
+
+## سؤال 3: مفهوم for چیست؟
+
+**پاسخ:**
+
+مشخص می‌کند شرط Alert چه مدت باید برقرار بماند تا Alert از Pending به Firing تبدیل شود.
+
+مثلاً:
+
+```yaml
+for: 5m
+```
+
+یعنی شرط باید پنج دقیقه برقرار بماند.
+
+## سؤال 4: چگونه Ruleها را بررسی می‌کنید؟
+
+```bash
+promtool check rules /etc/prometheus/rules/*.yml
+```
+
+همچنین می‌توان از مسیرهای زیر در UI استفاده کرد:
+
+```text
+/rules
+/alerts
+```
+
+---
+
+# 9. Alertmanager
+
+## سؤال 1: Alertmanager چیست؟
+
+**پاسخ:**
+
+Alertmanager مسئول مدیریت Alertهای تولیدشده توسط Prometheus است.
+
+قابلیت‌ها:
+
+- Routing
+- Grouping
+- Deduplication
+- Inhibition
+- Silence
+- Notification
+
+## سؤال 2: تفاوت Prometheus Alerting و Alertmanager چیست؟
+
+**پاسخ:**
+
+Prometheus شرط Alert را تشخیص می‌دهد.
+
+Alertmanager نحوه ارسال و مدیریت Alert را تعیین می‌کند.
+
+## سؤال 3: Grouping چیست؟
+
+**پاسخ:**
+
+چند Alert مرتبط را در یک Notification قرار می‌دهد تا تعداد پیام‌ها کنترل شود.
+
+## سؤال 4: Inhibition چیست؟
+
+**پاسخ:**
+
+اگر یک Alert سطح بالاتر فعال شود، Alertهای وابسته یا کم‌اهمیت‌تر را سرکوب می‌کند.
+
+مثال:
+
+اگر کل Data Center از دسترس خارج شود، نیازی نیست برای تک‌تک سرویس‌های داخل آن Notification جداگانه ارسال شود.
+
+## سؤال 5: Silence چیست؟
+
+**پاسخ:**
+
+برای غیرفعال‌کردن موقت Alertهای مشخص استفاده می‌شود.
+
+مثلاً هنگام Maintenance Window.
+
+Silence باید دلیل، مالک و زمان انقضا داشته باشد.
+
+## سؤال 6: نمونه Configuration برای Alertmanager
+
+```yaml
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: default
+
+  group_by:
+    - alertname
+    - cluster
+    - environment
+
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+  routes:
+    - matchers:
+        - severity="critical"
+
+      receiver: critical-team
+
+receivers:
+
+  - name: default
+
+    email_configs:
+      - to: ops@example.local
+        from: prometheus@example.local
+        smarthost: mail.example.local:587
+        require_tls: true
+
+  - name: critical-team
+
+    webhook_configs:
+      - url: https://incident.example.local/webhook
+        send_resolved: true
+```
+
+اعتبارسنجی:
+
+```bash
+amtool check-config /etc/alertmanager/alertmanager.yml
+```
+
+اطلاعات حساس SMTP نباید در فایل‌هایی با دسترسی عمومی ذخیره شوند.
+
+---
+
+# 10. TSDB و Storage
+
+## سؤال 1: Prometheus داده‌ها را کجا ذخیره می‌کند؟
+
+**پاسخ:**
+
+در Time Series Database داخلی خودش به نام TSDB.
+
+مسیر رایج:
+
+```text
+/var/lib/prometheus
+```
+
+مسیر واقعی با Flag زیر مشخص می‌شود:
+
+```bash
+--storage.tsdb.path
+```
+
+## سؤال 2: Retention چیست؟
+
+**پاسخ:**
+
+مدت نگهداری Metricها است.
+
+مثال:
+
+```bash
+--storage.tsdb.retention.time=30d
+```
+
+محدودیت حجمی:
+
+```bash
+--storage.tsdb.retention.size=100GB
+```
+
+## سؤال 3: چرا Prometheus حافظه زیادی مصرف می‌کند؟
+
+**پاسخ:**
+
+- Cardinality بالا
+- تعداد زیاد Active Time Series
+- Scrape Interval کوتاه
+- Metricهای غیرضروری
+- Queryهای سنگین
+- Ruleهای پرتعداد
+
+## سؤال 4: آیا Prometheus برای Long-Term Storage مناسب است؟
+
+**پاسخ:**
+
+Prometheus برای نگهداری متریک‌ها در بازه Retention مشخص طراحی شده است.
+
+برای ذخیره‌سازی بلندمدت و مقیاس‌پذیری می‌توان از معماری‌های زیر استفاده کرد:
+
+- Thanos
+- Grafana Mimir
+- Cortex
+
+## سؤال 5: چگونه از Prometheus Backup می‌گیرید؟
+
+**پاسخ:**
+
+باید از روش سازگار با TSDB استفاده کرد.
+
+در صورت فعال بودن Admin API می‌توان Snapshot گرفت:
+
+```bash
+curl -X POST \
+  http://127.0.0.1:9090/api/v1/admin/tsdb/snapshot
+```
+
+فعال‌سازی Admin API ریسک امنیتی دارد و نباید بدون کنترل دسترسی انجام شود.
+
+کپی ساده فایل‌های دیتابیس در زمان اجرای سرویس ممکن است Backup ناسالم ایجاد کند.
+
+---
+
+# 11. نصب و مدیریت Grafana
+
+## سؤال 1: Grafana چیست؟
+
+**پاسخ:**
+
+Grafana یک پلتفرم Visualization و Dashboard است.
+
+قابلیت‌ها:
+
+- اتصال به Data Source
+- ساخت Dashboard
+- ساخت Panel
+- Alerting
+- Variables
+- Provisioning
+- User Management
+- RBAC
+
+## سؤال 2: پورت پیش‌فرض Grafana چیست؟
+
+```text
+3000
+```
+
+## سؤال 3: دستورات مدیریت Grafana در Linux چیست؟
+
+```bash
+sudo systemctl status grafana-server
+
+sudo systemctl enable grafana-server
+
+sudo systemctl start grafana-server
+
+sudo systemctl restart grafana-server
+```
+
+مشاهده Log:
+
+```bash
+sudo journalctl -u grafana-server -f
+```
+
+## سؤال 4: فایل Configuration گرافانا کجاست؟
+
+در نصب متداول Package:
+
+```text
+/etc/grafana/grafana.ini
+```
+
+مسیرهای متداول:
+
+```text
+/etc/grafana/
+/var/lib/grafana/
+/var/log/grafana/
+```
+
+مسیر دقیق به نوع نصب وابسته است.
+
+## سؤال 5: نمونه تنظیمات Grafana
+
+```ini
+[server]
+protocol = http
+http_addr = 127.0.0.1
+http_port = 3000
+domain = grafana.example.local
+root_url = https://grafana.example.local/
+
+[users]
+allow_sign_up = false
+
+[auth.anonymous]
+enabled = false
+
+[security]
+cookie_secure = true
+strict_transport_security = true
+```
+
+اگر TLS روی Reverse Proxy یا Load Balancer Terminate می‌شود، تنظیمات Proxy و `root_url` باید با معماری واقعی هماهنگ باشند.
+
+## سؤال 6: آیا Grafana به‌صورت پیش‌فرض Authentication دارد؟
+
+**پاسخ:**
+
+Grafana دارای سیستم Authentication است، اما تنظیمات اولیه و روش احراز هویت باید بررسی و امن‌سازی شوند.
+
+در برخی نصب‌های اولیه Credential پیش‌فرض `admin` وجود داشته است. نباید به این مقدار اتکا کرد و باید حساب اولیه فوراً امن شود.
+
+---
+
+# 12. Dashboard و Panel
+
+## سؤال 1: Dashboard چیست؟
+
+**پاسخ:**
+
+مجموعه‌ای از Panelها است که اطلاعات یک سرویس یا زیرساخت را نمایش می‌دهد.
+
+## سؤال 2: Panel چیست؟
+
+**پاسخ:**
+
+یک بخش مستقل برای نمایش داده است.
+
+انواع رایج:
+
+- Time Series
+- Stat
+- Gauge
+- Bar Chart
+- Table
+- Heatmap
+
+## سؤال 3: یک Dashboard مناسب Infrastructure چه ویژگی‌هایی دارد؟
+
+**پاسخ:**
+
+- CPU
+- RAM
+- Disk
+- Network
+- Load Average
+- Service Availability
+- Error Rate
+- Latency
+- وضعیت Alertها
+
+همچنین باید Time Range، Refresh Interval و واحدهای اندازه‌گیری صحیح باشند.
+
+## سؤال 4: چرا Dashboard کند می‌شود؟
+
+**پاسخ:**
+
+- Query سنگین
+- Cardinality بالا
+- تعداد زیاد Panel
+- Refresh Interval کوتاه
+- Time Range بزرگ
+- Data Source کند
+- Transformationهای سنگین
+
+برای عیب‌یابی می‌توان از Query Inspector استفاده کرد.
+
+---
+
+# 13. Data Source و Variables
+
+## سؤال 1: Data Source چیست؟
+
+**پاسخ:**
+
+منبعی است که Grafana از آن اطلاعات دریافت می‌کند.
+
+نمونه:
+
+- Prometheus
+- Loki
+- Elasticsearch
+- InfluxDB
+- PostgreSQL
+
+## سؤال 2: چگونه Prometheus را به Grafana متصل می‌کنید؟
+
+**پاسخ:**
+
+در Grafana:
+
+```text
+Connections
+    |
+    v
+Data Sources
+    |
+    v
+Add Data Source
+    |
+    v
+Prometheus
+```
+
+آدرس Prometheus را وارد می‌کنیم.
+
+مثال:
+
+```text
+http://prometheus.example.local:9090
+```
+
+سپس Save & Test را اجرا می‌کنیم.
+
+نکته مهم: اگر Grafana داخل Docker اجرا شود، آدرس `localhost` به خود Container اشاره می‌کند، نه سرور Prometheus.
+
+## سؤال 3: Variable چیست؟
+
+**پاسخ:**
+
+Variable برای انتخاب پویا محیط، Cluster، Job یا Instance استفاده می‌شود.
+
+مثال:
+
+```promql
+label_values(up, job)
+```
+
+سپس می‌توان Variable را در Query استفاده کرد.
+
+---
+
+# 14. Provisioning
+
+## سؤال 1: Provisioning چیست؟
+
+**پاسخ:**
+
+Provisioning یعنی تعریف Data Source، Dashboard و تنظیمات Grafana به‌صورت فایل و قابل مدیریت.
+
+مزایا:
+
+- کنترل نسخه
+- بازتولیدپذیری
+- کاهش خطای انسانی
+- مدیریت از طریق Git
+- بازیابی آسان
+
+## سؤال 2: نمونه Provisioning برای Prometheus Data Source
+
+```yaml
+apiVersion: 1
+
+datasources:
+
+  - name: Prometheus
+
+    type: prometheus
+
+    access: proxy
+
+    url: http://prometheus.example.local:9090
+
+    isDefault: true
+
+    editable: false
+```
+
+اطلاعات محرمانه نباید در فایل‌های قابل دسترسی عمومی قرار بگیرند.
+
+## سؤال 3: چرا Dashboardها را در Git نگهداری می‌کنیم؟
+
+**پاسخ:**
+
+برای کنترل تغییرات، Review، Rollback، انتقال بین محیط‌ها و Disaster Recovery.
+
+---
+
+# 15. امنیت و Hardening
+
+## سؤال 1: مهم‌ترین نکات امنیتی Prometheus چیست؟
+
+**پاسخ:**
+
+- محدودسازی دسترسی شبکه
+- استفاده از Firewall
+- TLS
+- Reverse Proxy امن
+- محدودکردن Endpointهای مدیریتی
+- اجرای سرویس با User غیر Root
+- محدودسازی دسترسی Exporterها
+- مدیریت امن Credentialها
+
+Prometheus به‌صورت پیش‌فرض سیستم Authentication و RBAC کامل سازمانی ندارد.
+
+## سؤال 2: مهم‌ترین نکات امنیتی Grafana چیست؟
+
+**پاسخ:**
+
+- غیرفعال‌کردن Anonymous Access غیرضروری
+- غیرفعال‌کردن Sign-up غیرضروری
+- استفاده از SSO در صورت نیاز
+- تنظیم RBAC
+- محدودکردن دسترسی Data Source
+- استفاده از TLS
+- مدیریت Secretها
+- کنترل Pluginها
+- به‌روزرسانی منظم
+
+## سؤال 3: چرا نباید Exporter را در دسترس همه شبکه قرار داد؟
+
+**پاسخ:**
+
+Endpoint متریک ممکن است اطلاعاتی درباره Hostname، نسخه نرم‌افزار، وضعیت سرویس و جزئیات زیرساخت افشا کند.
+
+بنابراین دسترسی باید به Prometheus و سیستم‌های مجاز محدود شود.
+
+---
+
+# 16. Backup و Restore
+
+## سؤال 1: از Grafana چه چیزهایی باید Backup شوند؟
+
+**پاسخ:**
+
+- Database
+- Dashboardها
+- Data Sourceها
+- Provisioning Files
+- Configuration
+- Pluginهای موردنیاز
+- Certificateها
+- وابستگی‌های Authentication
+
+## سؤال 2: آیا Backup دیتابیس Grafana کافی است؟
+
+**پاسخ:**
+
+خیر، همیشه کافی نیست.
+
+فایل‌های Provisioning، تنظیمات، Pluginها و Secretهای خارجی نیز ممکن است برای بازیابی کامل لازم باشند.
+
+## سؤال 3: قبل از Upgrade چه می‌کنید؟
+
+**پاسخ:**
+
+1. ثبت نسخه فعلی
+2. بررسی Release Notes
+3. بررسی Compatibility Pluginها
+4. گرفتن Backup
+5. تست Restore
+6. تست Upgrade در Staging
+7. اجرای Change Plan در Production
+8. داشتن Rollback Plan
+
+---
+
+# 17. مانیتورینگ Linux و Docker
+
+## سؤال 1: برای مانیتورینگ Linux از چه چیزی استفاده می‌کنید؟
+
+**پاسخ:**
+
+معمولاً Node Exporter.
+
+Metricهای مهم:
+
+- CPU
+- Memory
+- Swap
+- Filesystem
+- Disk I/O
+- Network
+- Load
+
+## سؤال 2: چگونه CPU سرورها را مانیتور می‌کنید؟
+
+```promql
+100 * (
+  1 -
+  avg by (instance) (
+    rate(node_cpu_seconds_total{mode="idle"}[5m])
+  )
+)
+```
+
+## سؤال 3: چگونه Docker را مانیتور می‌کنید؟
+
+**پاسخ:**
+
+می‌توان از ابزارهای زیر استفاده کرد:
+
+- cAdvisor
+- Docker Engine Metrics
+- Exporterهای مرتبط
+- Application Metrics
+
+موارد مهم:
+
+- Container CPU
+- Container Memory
+- Container Restart
+- OOM
+- Network
+- Container Availability
+
+مثال:
+
+```promql
+rate(container_cpu_usage_seconds_total[5m])
+```
+
+```promql
+container_memory_working_set_bytes
+```
+
+نام دقیق Metricها به نسخه و تنظیمات Exporter وابسته است.
+
+---
+
+# 18. مانیتورینگ سرویس‌های سازمانی
+
+## سؤال 1: برای RabbitMQ چه Metricهایی مهم هستند؟
+
+**پاسخ:**
+
+- Queue Messages Ready
+- Unacknowledged Messages
+- Publish Rate
+- Deliver Rate
+- Consumer Count
+- Connection Count
+- Channel Count
+- Memory Alarm
+- Disk Alarm
+- Node Health
+
+## سؤال 2: برای Redis چه Metricهایی مهم هستند؟
+
+**پاسخ:**
+
+- Connected Clients
+- Used Memory
+- Memory Fragmentation
+- Keyspace Hits
+- Keyspace Misses
+- Command Rate
+- Replication Lag
+- Persistence Status
+
+## سؤال 3: برای Kafka چه Metricهایی مهم هستند؟
+
+**پاسخ:**
+
+- Broker Availability
+- Consumer Lag
+- Under Replicated Partitions
+- Offline Partitions
+- Request Latency
+- Throughput
+- Disk Usage
+- Network Traffic
+- Controller/Quorum Health
+
+## سؤال 4: برای MinIO چه Metricهایی مهم هستند؟
+
+**پاسخ:**
+
+- Node Health
+- Drive Health
+- Disk Capacity
+- Used Storage
+- Request Rate
+- Request Latency
+- Error Rate
+- Replication Status
+- Healing Status
+
+## سؤال 5: برای IBM MQ چه مواردی مهم هستند؟
+
+**پاسخ:**
+
+- Queue Depth
+- Queue Manager Status
+- Channel Status
+- Message Throughput
+- Channel Errors
+- Queue Full Conditions
+- Connection Status
+
+برای IBM MQ و Hazelcast باید از Exporter، Agent یا Interface رسمی و سازگار با نسخه استفاده کرد.
+
+---
+
+# 19. مانیتورینگ Kubernetes
+
+## سؤال 1: معماری رایج Monitoring در Kubernetes چیست؟
+
+**پاسخ:**
+
+اجزای رایج:
+
+- Prometheus
+- Grafana
+- Alertmanager
+- Node Exporter
+- kube-state-metrics
+- Kubelet Metrics
+- cAdvisor
+- Prometheus Operator
+
+## سؤال 2: kube-state-metrics چیست؟
+
+**پاسخ:**
+
+وضعیت Objectهای Kubernetes را از Kubernetes API دریافت کرده و به Metric تبدیل می‌کند.
+
+موارد قابل مانیتور:
+
+- Pod Status
+- Deployment
+- StatefulSet
+- Node
+- PVC
+- Job
+- CronJob
+
+## سؤال 3: تفاوت kube-state-metrics و Metrics Server چیست؟
+
+**پاسخ:**
+
+kube-state-metrics وضعیت Objectهای Kubernetes را ارائه می‌دهد.
+
+Metrics Server برای ارائه اطلاعات مصرف منابع کوتاه‌مدت به APIهایی مانند `kubectl top` استفاده می‌شود.
+
+Metrics Server جایگزین Prometheus برای مانیتورینگ تاریخی نیست.
+
+## سؤال 4: Prometheus Operator چیست؟
+
+**پاسخ:**
+
+ابزاری برای مدیریت منابع Prometheus در Kubernetes است.
+
+از CRDهایی مانند موارد زیر استفاده می‌کند:
+
+- Prometheus
+- Alertmanager
+- ServiceMonitor
+- PodMonitor
+- PrometheusRule
+
+## سؤال 5: تفاوت ServiceMonitor و PodMonitor چیست؟
+
+**پاسخ:**
+
+ServiceMonitor از طریق Kubernetes Serviceها Targetها را پیدا می‌کند.
+
+PodMonitor مستقیماً Podها را هدف می‌گیرد.
+
+## سؤال 6: دستورات عیب‌یابی Monitoring در Kubernetes چیست؟
+
+```bash
+kubectl get pods -A
+```
+
+```bash
+kubectl get servicemonitor,podmonitor -A
+```
+
+```bash
+kubectl get svc,endpoints,endpointslices -n <namespace>
+```
+
+```bash
+kubectl get prometheus -A
+```
+
+```bash
+kubectl logs -n <namespace> <prometheus-pod>
+```
+
+```bash
+kubectl describe servicemonitor <name> -n <namespace>
+```
+
+---
+
+# 20. معماری HA و Scalability
+
+## سؤال 1: برای Prometheus در Production چه معماری‌ای پیشنهاد می‌دهید؟
+
+**پاسخ:**
+
+برای محیط حساس، یک Prometheus تنها نقطه شکست خواهد بود.
+
+می‌توان از دو Prometheus مستقل با Configuration و Targetهای یکسان استفاده کرد.
+
+همچنین Alertmanager باید در صورت نیاز به‌صورت Cluster اجرا شود.
+
+برای قابلیت‌های زیر می‌توان معماری مکمل به کار برد:
+
+- Long-Term Storage
+- Global Query
+- Deduplication
+- Horizontal Scalability
+
+ابزارهای متداول:
+
+- Thanos
+- Grafana Mimir
+- Cortex
+
+## سؤال 2: Thanos چیست؟
+
+**پاسخ:**
+
+Thanos مجموعه‌ای از Componentها برای گسترش معماری Prometheus است.
+
+قابلیت‌ها:
+
+- Global Query
+- Deduplication
+- Object Storage
+- Long-Term Storage
+- Downsampling
+
+## سؤال 3: Grafana چگونه HA می‌شود؟
+
+**پاسخ:**
+
+معماری پیشنهادی:
+
+```text
+              Users
+                |
+                v
+          Load Balancer
+                |
+        -----------------
+        |               |
+        v               v
+    Grafana-01      Grafana-02
+        |               |
+        -----------------
+                |
+                v
+         PostgreSQL HA
+```
+
+نکات:
+
+- استفاده از چند Grafana Replica
+- Load Balancer
+- دیتابیس مشترک و پشتیبانی‌شده
+- Provisioning یکسان
+- Pluginهای یکسان
+- TLS
+- SSO و RBAC
+- Backup و Restore
+
+SQLite برای نصب ساده تک‌نمونه‌ای مناسب است، نه معماری چند Replica با HA.
+
+## سؤال 4: آیا Load Balancer به‌تنهایی HA ایجاد می‌کند؟
+
+**پاسخ:**
+
+خیر.
+
+باید موارد زیر نیز بررسی شوند:
+
+- Database HA
+- Storage
+- Network
+- DNS
+- Backup
+- Authentication
+- Plugin Compatibility
+- Failure Domain
+
+## سؤال 5: چگونه چند دیتاسنتر را مانیتور می‌کنید؟
+
+**پاسخ:**
+
+در هر دیتاسنتر Prometheus محلی اجرا می‌کنم.
+
+سپس از External Label برای مشخص‌کردن Site و Cluster استفاده می‌کنم.
+
+برای مانیتورینگ سراسری از معماری Global Query استفاده می‌کنم.
+
+در زمان قطع WAN، Monitoring محلی باید همچنان فعال باشد.
+
+---
+
+# 21. Troubleshooting
+
+## سناریو 1: Target در Prometheus حالت DOWN دارد.
+
+مراحل بررسی:
+
+1. مشاهده خطا در صفحه Targets
+2. بررسی DNS
+3. بررسی Firewall
+4. بررسی Port
+5. بررسی وضعیت Exporter
+6. بررسی TLS و Authentication
+7. بررسی Timeout
+
+دستورات:
+
+```bash
+curl -v http://target-host:9100/metrics
+```
+
+```bash
+getent hosts target-host
+```
+
+```bash
+nc -vz target-host 9100
+```
+
+```bash
+systemctl status node_exporter
+```
+
+## سناریو 2: Prometheus بالا نمی‌آید.
+
+```bash
+systemctl status prometheus
+```
+
+```bash
+journalctl -u prometheus -n 200 --no-pager
+```
+
+```bash
+promtool check config /etc/prometheus/prometheus.yml
+```
+
+```bash
+df -h
+```
+
+```bash
+df -i
+```
+
+دلایل احتمالی:
+
+- Configuration اشتباه
+- Permission
+- Disk Full
+- Flag نامعتبر
+- Rule خراب
+- مشکل نسخه
+
+## سناریو 3: Prometheus فضای Disk را پر کرده است.
+
+مراحل:
+
+1. بررسی مسیر واقعی TSDB
+2. بررسی فضای Disk
+3. بررسی Inode
+4. بررسی Cardinality
+5. بررسی تعداد Active Series
+6. بررسی Scrape Interval
+7. بررسی Retention
+8. حذف Metricهای غیرضروری از طریق Configuration
+
+نکته: فایل‌های TSDB را دستی حذف نکنید.
+
+## سناریو 4: Grafana خطای No Data نشان می‌دهد.
+
+مراحل:
+
+1. بررسی Data Source
+2. اجرای Query در Prometheus
+3. بررسی Time Range
+4. بررسی Labelها
+5. بررسی Variableها
+6. بررسی Target Status
+7. بررسی اختلاف ساعت
+8. بررسی Query Inspector
+
+## سناریو 5: Grafana به Prometheus متصل نمی‌شود.
+
+از محیط اجرای Grafana تست کنید:
+
+```bash
+curl -v http://prometheus.example.local:9090/-/ready
+```
+
+```bash
+getent hosts prometheus.example.local
+```
+
+```bash
+nc -vz prometheus.example.local 9090
+```
+
+اگر Grafana داخل Docker است، `localhost` به خود Container اشاره می‌کند.
+
+## سناریو 6: Alert ارسال نمی‌شود.
+
+مراحل:
+
+1. بررسی Alert در Prometheus
+2. بررسی Pending یا Firing
+3. بررسی اتصال Prometheus به Alertmanager
+4. بررسی Alert در Alertmanager
+5. بررسی Routing
+6. بررسی Receiver
+7. بررسی SMTP یا Webhook
+8. بررسی TLS و Credential
+9. بررسی Log
+
+## سناریو 7: Grafana بسیار کند شده است.
+
+موارد زیر را بررسی می‌کنم:
+
+- Query Inspector
+- تعداد Panelها
+- Refresh Interval
+- Time Range
+- Data Source Latency
+- Cardinality
+- CPU و RAM سرور Grafana
+- Database Performance
+
+## سناریو 8: Exporter اجرا می‌شود ولی Prometheus آن را نمی‌بیند.
+
+بررسی می‌کنم:
+
+- Bind Address
+- Firewall
+- Routing
+- DNS
+- Port
+- SELinux
+- AppArmor
+- مسیر Metrics
+- Timeout
+
+تست باید از خود Prometheus Server انجام شود.
+
+---
+
+# 22. سناریوهای مصاحبه Senior و Expert
+
+## سناریو A: طراحی Monitoring برای 500 سرور Linux در دو دیتاسنتر
+
+**پاسخ پیشنهادی:**
+
+1. دسته‌بندی سرورها بر اساس Site و Environment
+2. نصب Node Exporter روی سرورها
+3. محدودسازی پورت Exporter
+4. اجرای Prometheus محلی در هر دیتاسنتر
+5. Service Discovery
+6. Alertmanager به‌صورت HA
+7. Grafana با Dashboardهای استاندارد
+8. External Label برای Site و Environment
+9. Retention و Capacity Planning
+10. Backup و Restore
+11. مانیتورینگ خود Monitoring Stack
+12. تست قطع WAN و خرابی Node
+
+## سناریو B: مصرف RAM Prometheus ناگهان افزایش یافته است.
+
+**پاسخ پیشنهادی:**
+
+ابتدا Active Series و Cardinality را بررسی می‌کنم.
+
+سپس:
+
+- Metricهای جدید
+- Labelهای پرتنوع
+- تعداد Targetها
+- Scrape Interval
+- Queryهای سنگین
+- Recording Ruleها
+
+را بررسی می‌کنم.
+
+راه‌حل باید بر اساس علت واقعی انتخاب شود؛ افزایش RAM به‌تنهایی راه‌حل ریشه‌ای نیست.
+
+## سناریو C: تمام Alertها هم‌زمان فعال شده‌اند.
+
+**پاسخ پیشنهادی:**
+
+ابتدا بررسی می‌کنم که آیا خرابی مشترک زیرساختی رخ داده یا Monitoring Stack دچار مشکل شده است.
+
+موارد بررسی:
+
+- Network
+- DNS
+- Prometheus
+- Exporter
+- Target Status
+- Alertmanager
+
+سپس Grouping و Inhibition را برای جلوگیری از Alert Storm اصلاح می‌کنم.
+
+## سناریو D: Grafana باید در دو Node به‌صورت HA اجرا شود.
+
+**پاسخ پیشنهادی:**
+
+- دو Grafana Replica
+- Load Balancer
+- PostgreSQL یا MySQL با HA
+- Provisioning مشترک
+- Pluginهای یکسان
+- TLS
+- SSO
+- RBAC
+- Backup
+- تست Failover
+
+SQLite مشترک روی NFS را به‌عنوان راه‌حل HA پیشنهاد نمی‌کنم.
+
+## سناریو E: اینترنت دیتاسنتر قطع است.
+
+**پاسخ پیشنهادی:**
+
+- استفاده از Repository داخلی
+- Mirror کردن Packageها
+- نگهداری Imageها در Registry داخلی
+- تأمین Exporterها
+- تأمین Pluginهای Grafana
+- ثبت نسخه و Checksum
+- نگهداری Configuration در Git
+- حذف وابستگی Runtime به اینترنت
+
+## سناریو F: Application از دید کاربر Down است اما Prometheus آن را UP نشان می‌دهد.
+
+**پاسخ پیشنهادی:**
+
+ممکن است Prometheus فقط Exporter را Scrape کند، نه خود Application را.
+
+راه‌حل:
+
+- استفاده از Blackbox Exporter
+- HTTP Health Check
+- TCP Probe
+- DNS Probe
+- بررسی مسیر شبکه از دید کاربر
+
+## سناریو G: Consumer Lag در Kafka بالا رفته اما CPU پایین است.
+
+**پاسخ پیشنهادی:**
+
+موارد زیر را بررسی می‌کنم:
+
+- Consumer Group
+- Topic
+- Partition
+- Produce Rate
+- Consume Rate
+- Consumer Restart
+- Rebalance
+- Broker Health
+- Disk
+- Network
+
+CPU پایین الزاماً نشانه سلامت Kafka نیست.
+
+## سناریو H: بعد از تغییر Labelها Dashboard خالی شده است.
+
+**پاسخ پیشنهادی:**
+
+- بررسی Metricهای جدید
+- بررسی Label Name
+- بررسی Label Value
+- بررسی Variableها
+- بررسی Recording Rule
+- بررسی Queryها
+- مقایسه با نسخه قبلی Dashboard
+
+تغییرات Dashboard باید در Git مدیریت شوند.
+
+## سناریو I: دو Prometheus یک Alert را تکراری ارسال می‌کنند.
+
+**پاسخ پیشنهادی:**
+
+در معماری دو Prometheus مستقل، هر دو ممکن است Rule یکسان را اجرا کنند.
+
+باید موارد زیر بررسی شوند:
+
+- External Labels
+- Alertmanager HA
+- Deduplication
+- معماری Thanos یا لایه Global
+
+## سناریو J: چگونه Monitoring را قابل اتکا می‌کنید؟
+
+**پاسخ پیشنهادی:**
+
+- مانیتورینگ خود Monitoring Stack
+- Dead Man's Switch
+- Synthetic Monitoring
+- Alerting مستقل برای رخدادهای حیاتی
+- Backup و Restore تست‌شده
+- Runbook
+- Alert Ownership
+- SLO
+- Failure Drill
+
+---
+
+# 23. چک‌لیست Production
+
+## Prometheus
+
+- [ ] Scrape Interval مناسب است.
+- [ ] Evaluation Interval مشخص است.
+- [ ] Service Discovery فعال و مدیریت‌شده است.
+- [ ] Cardinality کنترل شده است.
+- [ ] Retention مشخص است.
+- [ ] Disk Capacity محاسبه شده است.
+- [ ] Ruleها Validate می‌شوند.
+- [ ] Alertmanager در صورت نیاز HA است.
+- [ ] دسترسی Endpointها محدود شده است.
+- [ ] Backup و Restore تست شده است.
+- [ ] خود Prometheus مانیتور می‌شود.
+
+## Grafana
+
+- [ ] Anonymous Access غیرضروری غیرفعال است.
+- [ ] Sign-up غیرضروری غیرفعال است.
+- [ ] RBAC تنظیم شده است.
+- [ ] TLS فعال است.
+- [ ] Data Sourceها امن هستند.
+- [ ] Dashboardها در Git نگهداری می‌شوند.
+- [ ] Provisioning انجام شده است.
+- [ ] Pluginها کنترل شده‌اند.
+- [ ] Backup و Restore تست شده است.
+- [ ] در HA از Database مناسب استفاده شده است.
+
+## عملیات
+
+- [ ] برای Alertهای مهم Runbook وجود دارد.
+- [ ] مالک هر Alert مشخص است.
+- [ ] Severity تعریف شده است.
+- [ ] آستانه‌ها بر اساس Baseline واقعی هستند.
+- [ ] Monitoring از دید کاربر وجود دارد.
+- [ ] Monitoring داخلی نیز وجود دارد.
+- [ ] تغییرات در Staging تست می‌شوند.
+
+---
+
+# منابع رسمی
+
+Prometheus:
+https://prometheus.io/docs/
+
+PromQL:
+https://prometheus.io/docs/prometheus/latest/querying/basics/
+
+Prometheus Configuration:
+https://prometheus.io/docs/prometheus/latest/configuration/configuration/
+
+Alerting:
+https://prometheus.io/docs/alerting/latest/overview/
+
+Grafana:
+https://grafana.com/docs/grafana/latest/
+
+Grafana Provisioning:
+https://grafana.com/docs/grafana/latest/administration/provisioning/
+
+Node Exporter:
+https://github.com/prometheus/node_exporter
+
+Blackbox Exporter:
+https://github.com/prometheus/blackbox_exporter
+
+---
+
+**نکته مهم:** دستورات، Flagها، APIها و مسیرهای فایل ممکن است بین نسخه‌ها و روش‌های نصب تفاوت داشته باشند. پیش از اجرا در Production، مستندات نسخه نصب‌شده و Change Plan سازمان را بررسی کنید.
