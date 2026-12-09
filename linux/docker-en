@@ -1,0 +1,1646 @@
+
+# Docker Interview Guide
+## From Fundamentals to Senior / Expert
+
+**Target Audience:** System Administrators, DevOps Engineers, Linux Administrators and SREs
+
+**Objective:** Prepare for Docker technical interviews with practical, operational and enterprise-level knowledge.
+
+---
+
+# Table of Contents
+
+1. Docker Fundamentals and Architecture
+2. Docker Installation on Linux
+3. Docker Engine and Daemon Management
+4. Images, Layers and Registries
+5. Dockerfile and Image Building
+6. Container Lifecycle Management
+7. Docker Networking
+8. Docker Volumes and Storage
+9. Docker Compose
+10. CPU and Memory Management
+11. Logging and Monitoring
+12. Docker Security and Hardening
+13. Docker in CI/CD
+14. Docker Troubleshooting
+15. Docker Swarm and Orchestration
+16. Enterprise Architecture
+17. Senior / Expert Interview Scenarios
+
+---
+
+# Chapter 1: Docker Fundamentals and Architecture
+
+## 1. What is Docker?
+
+Docker is a platform for building, packaging, distributing and running applications in isolated environments called containers.
+
+The main purpose is to package an application together with its required dependencies into an image, allowing it to run consistently across different environments.
+
+Docker helps reduce environment differences between:
+
+- Development
+- Testing
+- UAT
+- Staging
+- Production
+
+Common problems Docker helps address include:
+
+- Different Java or Node.js versions
+- Missing libraries
+- Operating system differences
+- Configuration inconsistencies
+- Missing dependencies
+- Different filesystem layouts
+
+### Interview Question: What is the difference between a Container and a Virtual Machine?
+
+**Answer:**
+
+A Virtual Machine runs through a hypervisor and normally has its own guest operating system and kernel.
+
+A container shares the host kernel and uses Linux isolation mechanisms to isolate processes and resources.
+
+| Feature | Container | Virtual Machine |
+|---|---|---|
+| Kernel | Shared with host | Independent |
+| Startup time | Usually faster | Usually slower |
+| Resource usage | Usually lower | Usually higher |
+| Isolation | OS/process level | VM level |
+| Portability | High | Depends on hypervisor and image |
+| Guest OS | Not required | Usually required |
+
+Important interview point:
+
+Containers share the host kernel, so their security boundary is not identical to that of a virtual machine.
+
+## 2. Explain Docker Architecture.
+
+The main components are:
+
+### Docker Client
+
+The Docker Client is the command-line interface used to communicate with Docker Engine.
+
+Examples:
+
+```bash
+docker ps
+docker images
+docker run nginx
+```
+
+The client sends requests to Docker Engine through the Docker API.
+
+### Docker Daemon
+
+The Docker daemon is commonly called `dockerd`.
+
+Responsibilities:
+
+- Container management
+- Image management
+- Network management
+- Volume management
+- Registry communication
+- Docker API services
+
+Check its status:
+
+```bash
+systemctl status docker
+```
+
+Follow daemon logs:
+
+```bash
+journalctl -u docker -f
+```
+
+### containerd
+
+containerd manages important container lifecycle operations.
+
+Responsibilities include:
+
+- Container lifecycle
+- Image transfer
+- Snapshot management
+- Runtime integration
+
+### runc
+
+runc is a low-level OCI-compliant runtime used to create and start containers.
+
+### Docker Registry
+
+A registry stores and distributes Docker images.
+
+Examples:
+
+- Docker Hub
+- Harbor
+- JFrog Artifactory
+- GitLab Container Registry
+- Amazon ECR
+
+### Interview Question: What is the difference between dockerd, containerd and runc?
+
+**Answer:**
+
+- dockerd provides the high-level Docker API and management interface.
+- containerd manages container lifecycle operations, image transfer and snapshots.
+- runc creates and starts containers according to OCI specifications.
+
+They work together as different layers of the container runtime architecture.
+
+## 3. What are Linux Namespaces and cgroups?
+
+### Namespaces
+
+Namespaces isolate the view of operating system resources available to processes.
+
+Important namespace types:
+
+| Namespace | Purpose |
+|---|---|
+| PID | Process ID isolation |
+| NET | Network isolation |
+| MNT | Mount isolation |
+| IPC | Inter-process communication isolation |
+| UTS | Hostname isolation |
+| USER | User ID isolation |
+
+### cgroups
+
+Control Groups are used to measure and control resource consumption.
+
+Important resources:
+
+- CPU
+- Memory
+- Block I/O
+- Process count
+
+### Interview Question: What is the difference between namespaces and cgroups?
+
+**Answer:**
+
+Namespaces control what a container can see.
+
+cgroups control how much of a resource a container can consume.
+
+For example, PID namespaces isolate process visibility, while cgroups limit CPU and memory consumption.
+
+---
+
+# Chapter 2: Docker Installation on Linux
+
+## 1. How do you verify Docker installation?
+
+```bash
+systemctl status docker
+systemctl status containerd
+docker version
+docker info
+```
+
+Check client and server versions:
+
+```bash
+docker version
+```
+
+Check Docker Engine information:
+
+```bash
+docker info
+```
+
+## 2. Docker Service Management
+
+```bash
+systemctl start docker
+systemctl stop docker
+systemctl restart docker
+systemctl enable docker
+systemctl disable docker
+```
+
+Enable Docker at boot:
+
+```bash
+systemctl enable --now docker
+```
+
+## 3. How do you check Docker logs?
+
+```bash
+journalctl -u docker
+```
+
+Last 100 lines:
+
+```bash
+journalctl -u docker -n 100
+```
+
+Follow logs:
+
+```bash
+journalctl -u docker -f
+```
+
+Logs from the last hour:
+
+```bash
+journalctl -u docker --since "1 hour ago"
+```
+
+## 4. Docker Daemon Configuration
+
+The common Linux configuration file is:
+
+```bash
+/etc/docker/daemon.json
+```
+
+Example:
+
+```json
+{
+  "log-driver": "local",
+  "live-restore": true,
+  "default-address-pools": [
+    {
+      "base": "172.30.0.0/16",
+      "size": 24
+    }
+  ]
+}
+```
+
+Validate JSON:
+
+```bash
+python3 -m json.tool /etc/docker/daemon.json
+```
+
+Apply changes:
+
+```bash
+systemctl restart docker
+```
+
+Verify:
+
+```bash
+docker info
+```
+
+Operational note:
+
+Before restarting Docker in production, assess the impact on running containers and dependent services.
+
+## 5. Docker Storage Location
+
+The traditional default location is:
+
+```bash
+/var/lib/docker
+```
+
+Check the configured Docker root:
+
+```bash
+docker info | grep "Docker Root Dir"
+```
+
+Check disk usage:
+
+```bash
+du -sh /var/lib/docker
+df -h
+df -i
+```
+
+Note:
+
+Newer installations may use additional containerd-related storage paths. Do not assume that all Docker data is always located under one directory.
+
+---
+
+# Chapter 3: Docker Images
+
+## 1. What is a Docker Image?
+
+A Docker image is a read-only, layered template used to create containers.
+
+An image may contain:
+
+- Operating system files
+- Runtime
+- Libraries
+- Application files
+- Default configuration
+- Startup instructions
+
+## 2. Important Image Commands
+
+List images:
+
+```bash
+docker images
+```
+
+Pull an image:
+
+```bash
+docker pull nginx:1.27
+```
+
+Inspect an image:
+
+```bash
+docker image inspect nginx:1.27
+```
+
+View image layers:
+
+```bash
+docker history nginx:1.27
+```
+
+Tag an image:
+
+```bash
+docker tag nginx:1.27 \
+  registry.example.com/team/nginx:1.27
+```
+
+Push an image:
+
+```bash
+docker push registry.example.com/team/nginx:1.27
+```
+
+Remove an image:
+
+```bash
+docker rmi nginx:1.27
+```
+
+## 3. What is the difference between a Tag and a Digest?
+
+A tag is a mutable reference.
+
+Example:
+
+```text
+nginx:1.27
+```
+
+A tag may point to different content over time.
+
+A digest is a content-addressed identifier.
+
+Example:
+
+```text
+nginx@sha256:...
+```
+
+For production deployments, using an image digest provides a reliable reference to the exact artifact that was tested.
+
+## 4. What is a Docker Registry?
+
+A registry stores and distributes images.
+
+Login:
+
+```bash
+docker login registry.example.com
+```
+
+Pull:
+
+```bash
+docker pull registry.example.com/team/app:1.0
+```
+
+Push:
+
+```bash
+docker push registry.example.com/team/app:1.0
+```
+
+Enterprise registry requirements include:
+
+- Valid TLS
+- Authentication
+- RBAC
+- Network restrictions
+- Vulnerability scanning
+- Audit logging
+- Retention policies
+- Backup and restore
+
+---
+
+# Chapter 4: Dockerfile
+
+## 1. What is a Dockerfile?
+
+A Dockerfile is a text file containing instructions used to build a Docker image.
+
+Example:
+
+```dockerfile
+FROM nginx:1.27
+
+COPY index.html /usr/share/nginx/html/
+
+EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]
+```
+
+Build:
+
+```bash
+docker build -t my-nginx:1.0 .
+```
+
+Run:
+
+```bash
+docker run -d -p 8080:80 my-nginx:1.0
+```
+
+## 2. Important Dockerfile Instructions
+
+| Instruction | Purpose |
+|---|---|
+| FROM | Defines the base image |
+| RUN | Executes commands during build |
+| COPY | Copies files |
+| ADD | Copies files with additional capabilities |
+| WORKDIR | Sets the working directory |
+| ENV | Defines environment variables |
+| ARG | Defines build-time variables |
+| EXPOSE | Documents the expected port |
+| USER | Sets the runtime user |
+| ENTRYPOINT | Defines the main executable |
+| CMD | Defines the default command or arguments |
+| HEALTHCHECK | Defines a health test |
+
+## 3. CMD versus ENTRYPOINT
+
+CMD defines the default command or arguments.
+
+ENTRYPOINT defines the main executable.
+
+Example:
+
+```dockerfile
+FROM alpine:3.20
+
+ENTRYPOINT ["ping"]
+
+CMD ["127.0.0.1"]
+```
+
+Run:
+
+```bash
+docker run my-ping
+```
+
+Effective command:
+
+```bash
+ping 127.0.0.1
+```
+
+Override the arguments:
+
+```bash
+docker run my-ping 8.8.8.8
+```
+
+Effective command:
+
+```bash
+ping 8.8.8.8
+```
+
+The JSON/exec form is generally preferable for correct signal handling.
+
+## 4. ARG versus ENV
+
+ARG is available during image building.
+
+ENV is stored in image configuration and is also available at runtime.
+
+Security note:
+
+Neither ARG nor ENV should be treated as a secure secret store.
+
+## 5. What is a Multi-stage Build?
+
+Multi-stage builds help:
+
+- Reduce final image size
+- Exclude build tools from runtime
+- Reduce attack surface
+- Separate build and runtime environments
+
+Example:
+
+```dockerfile
+FROM node:22-bookworm-slim AS build
+
+WORKDIR /app
+
+COPY package*.json ./
+
+RUN npm ci
+
+COPY . .
+
+RUN npm run build
+
+
+FROM node:22-bookworm-slim AS runtime
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+COPY --from=build /app/package*.json ./
+
+RUN npm ci --omit=dev
+
+COPY --from=build /app/dist ./dist
+
+USER node
+
+EXPOSE 3000
+
+CMD ["node", "dist/server.js"]
+```
+
+Build:
+
+```bash
+docker build -t application:1.0 .
+```
+
+## 6. What is .dockerignore?
+
+`.dockerignore` excludes files from the build context.
+
+Example:
+
+```text
+.git
+node_modules
+.env
+*.log
+tmp
+coverage
+```
+
+Without `.dockerignore`, build context size may increase and sensitive files may be unintentionally included in the build process.
+
+---
+
+# Chapter 5: Container Management
+
+## 1. What is a Container?
+
+A container is a runtime instance of a Docker image.
+
+List running containers:
+
+```bash
+docker ps
+```
+
+List all containers:
+
+```bash
+docker ps -a
+```
+
+Run a container:
+
+```bash
+docker run -d nginx:1.27
+```
+
+Run with a name:
+
+```bash
+docker run -d --name web nginx:1.27
+```
+
+Stop:
+
+```bash
+docker stop web
+```
+
+Start:
+
+```bash
+docker start web
+```
+
+Restart:
+
+```bash
+docker restart web
+```
+
+Remove:
+
+```bash
+docker rm web
+```
+
+## 2. How do you check container logs?
+
+```bash
+docker logs web
+```
+
+Last 100 lines:
+
+```bash
+docker logs --tail 100 web
+```
+
+Follow logs:
+
+```bash
+docker logs -f web
+```
+
+## 3. How do you access a running container?
+
+```bash
+docker exec -it web bash
+```
+
+If Bash is not installed:
+
+```bash
+docker exec -it web sh
+```
+
+## 4. How do you inspect a container?
+
+```bash
+docker inspect web
+```
+
+Get container IP:
+
+```bash
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' web
+```
+
+Get exit code:
+
+```bash
+docker inspect -f '{{.State.ExitCode}}' web
+```
+
+## 5. What are Docker restart policies?
+
+Available policies:
+
+- no
+- on-failure
+- always
+- unless-stopped
+
+Example:
+
+```bash
+docker run -d \
+  --restart unless-stopped \
+  --name web \
+  nginx:1.27
+```
+
+Note:
+
+Restart policies are not a replacement for health monitoring or orchestration.
+
+---
+
+# Chapter 6: Docker Networking
+
+## 1. What are Docker network drivers?
+
+| Driver | Purpose |
+|---|---|
+| bridge | Container communication on one host |
+| host | Shares the host network namespace |
+| none | Disables container networking |
+| overlay | Multi-host networking in Swarm |
+| macvlan | Gives a container a layer-2 identity |
+
+## 2. Network Management Commands
+
+List networks:
+
+```bash
+docker network ls
+```
+
+Inspect a network:
+
+```bash
+docker network inspect bridge
+```
+
+Create a network:
+
+```bash
+docker network create app-network
+```
+
+Connect a container:
+
+```bash
+docker network connect app-network web
+```
+
+Remove a network:
+
+```bash
+docker network rm app-network
+```
+
+## 3. Default Bridge versus User-defined Bridge
+
+A user-defined bridge provides:
+
+- Better network isolation
+- Built-in DNS
+- Container-name resolution
+- Easier service communication
+
+For operational environments, user-defined networks are usually preferable.
+
+## 4. Port Mapping
+
+```bash
+docker run -d \
+  --name web \
+  -p 8080:80 \
+  nginx:1.27
+```
+
+This maps:
+
+- Host port 8080
+- Container port 80
+
+To bind only to the host loopback interface:
+
+```bash
+docker run -d \
+  -p 127.0.0.1:8080:80 \
+  nginx:1.27
+```
+
+## 5. How do two containers communicate?
+
+Create a network:
+
+```bash
+docker network create backend
+```
+
+Run a database:
+
+```bash
+docker run -d \
+  --name db \
+  --network backend \
+  postgres:16
+```
+
+Test name resolution:
+
+```bash
+docker run --rm \
+  --network backend \
+  busybox \
+  nslookup db
+```
+
+Containers attached to a user-defined network can communicate using container or service names.
+
+---
+
+# Chapter 7: Docker Volumes and Storage
+
+## 1. What is a Docker Volume?
+
+A volume stores data independently of a container's writable layer.
+
+Create a volume:
+
+```bash
+docker volume create app-data
+```
+
+List volumes:
+
+```bash
+docker volume ls
+```
+
+Inspect:
+
+```bash
+docker volume inspect app-data
+```
+
+Remove:
+
+```bash
+docker volume rm app-data
+```
+
+## 2. Run a Container with a Volume
+
+```bash
+docker run -d \
+  --name database \
+  -v app-data:/var/lib/postgresql/data \
+  postgres:16
+```
+
+## 3. Volume versus Bind Mount
+
+A volume is managed by Docker.
+
+A bind mount maps a specific host path into the container.
+
+Example:
+
+```bash
+docker run -d \
+  -v /opt/app/config:/app/config:ro \
+  nginx:1.27
+```
+
+The `ro` option makes the mount read-only.
+
+## 4. How do you back up a volume?
+
+For file-based data, a helper container can archive the volume:
+
+```bash
+docker run --rm \
+  -v app-data:/data:ro \
+  -v "$PWD":/backup \
+  alpine \
+  tar czf /backup/app-data.tar.gz -C /data .
+```
+
+Important:
+
+For a running database, copying raw database files does not necessarily create a consistent backup. Use a database-supported backup method.
+
+---
+
+# Chapter 8: Docker Compose
+
+## 1. What is Docker Compose?
+
+Compose defines and manages multiple related services using a YAML file.
+
+It can define:
+
+- Services
+- Networks
+- Volumes
+- Environment variables
+- Ports
+- Health checks
+- Dependencies
+
+## 2. Important Compose Commands
+
+Validate configuration:
+
+```bash
+docker compose config
+```
+
+Start services:
+
+```bash
+docker compose up -d
+```
+
+Check status:
+
+```bash
+docker compose ps
+```
+
+Follow logs:
+
+```bash
+docker compose logs -f
+```
+
+Stop services:
+
+```bash
+docker compose stop
+```
+
+Remove containers and project networks:
+
+```bash
+docker compose down
+```
+
+Warning:
+
+```bash
+docker compose down -v
+```
+
+may remove volumes. Do not run it in production without verifying the impact.
+
+## 3. Compose Example: Application and Database
+
+```yaml
+services:
+
+  app:
+    image: registry.example.com/team/app:1.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      DB_HOST: db
+      DB_NAME: appdb
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U appuser -d appdb
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend
+
+networks:
+  backend:
+
+volumes:
+  pgdata:
+```
+
+The database is not published on a host port.
+
+For production, inject secrets through an approved secret manager or runtime secret mechanism. Do not commit `.env` files to Git.
+
+## 4. What is the difference between depends_on and health checks?
+
+The basic depends_on behavior controls startup order.
+
+A health check verifies whether a service passes its configured readiness test.
+
+Even with health checks, applications should implement retry and reconnect logic.
+
+---
+
+# Chapter 9: Resource Management
+
+## 1. Memory Limit
+
+```bash
+docker run -d \
+  --memory 512m \
+  nginx:1.27
+```
+
+## 2. CPU Limit
+
+```bash
+docker run -d \
+  --cpus 1.5 \
+  nginx:1.27
+```
+
+## 3. Process Limit
+
+```bash
+docker run -d \
+  --pids-limit 100 \
+  nginx:1.27
+```
+
+## 4. Monitor Resource Usage
+
+```bash
+docker stats
+```
+
+Monitor one container:
+
+```bash
+docker stats web
+```
+
+## 5. What is OOMKilled?
+
+OOMKilled means a process was terminated by the OOM killer because of memory pressure or a memory limit.
+
+Inspect the container:
+
+```bash
+docker inspect web
+```
+
+Check kernel logs:
+
+```bash
+journalctl -k
+```
+
+Investigate:
+
+- Memory limit
+- Actual memory usage
+- Worker count
+- Memory leaks
+- Cache
+- Host memory pressure
+
+Increasing the memory limit is not always the correct solution.
+
+---
+
+# Chapter 10: Logging and Monitoring
+
+## 1. Check Container Logs
+
+```bash
+docker logs web
+```
+
+## 2. Docker Logging Drivers
+
+Common logging drivers include:
+
+- json-file
+- local
+- journald
+- syslog
+- Fluentd
+
+Example configuration:
+
+```json
+{
+  "log-driver": "local",
+  "log-opts": {
+    "max-size": "20m",
+    "max-file": "5"
+  }
+}
+```
+
+## 3. Monitoring Commands
+
+```bash
+docker stats
+docker events
+docker system df
+```
+
+Enterprise monitoring should include:
+
+- CPU
+- Memory
+- Disk I/O
+- Network
+- Container restart count
+- Health status
+- Filesystem usage
+- Docker daemon availability
+
+---
+
+# Chapter 11: Docker Security
+
+## 1. Major Docker Security Risks
+
+- Unauthorized Docker socket access
+- Privileged containers
+- Running applications as root
+- Excessive Linux capabilities
+- Sensitive host mounts
+- Vulnerable images
+- Secrets embedded in images
+- Unauthorized registry access
+
+## 2. Run a Container as a Non-root User
+
+In a Dockerfile:
+
+```dockerfile
+USER 10001
+```
+
+## 3. Drop Unnecessary Capabilities
+
+```bash
+docker run -d \
+  --cap-drop ALL \
+  nginx:1.27
+```
+
+## 4. Read-only Filesystem
+
+```bash
+docker run -d \
+  --read-only \
+  nginx:1.27
+```
+
+Some applications may need tmpfs mounts for temporary files.
+
+## 5. No New Privileges
+
+```bash
+docker run -d \
+  --security-opt no-new-privileges:true \
+  nginx:1.27
+```
+
+## 6. Why is Docker Socket Access Dangerous?
+
+Common socket path:
+
+```bash
+/var/run/docker.sock
+```
+
+A user with powerful access to the Docker socket may create privileged containers and mount the host filesystem.
+
+Therefore, Docker socket access should be treated as nearly equivalent to root access on the host.
+
+---
+
+# Chapter 12: Docker in CI/CD
+
+## 1. Build and Push Workflow
+
+```bash
+docker build \
+  -t registry.example.com/team/app:1.0 .
+
+docker login registry.example.com
+
+docker push registry.example.com/team/app:1.0
+```
+
+## 2. Why is Build Once, Promote Many Important?
+
+In an enterprise pipeline, an image should be built once.
+
+The exact same image digest should then be promoted through environments:
+
+```text
+Build
+  |
+  v
+Registry
+  |
+  v
+UAT
+  |
+  v
+Approval
+  |
+  v
+Production
+```
+
+Building separate images for UAT and production from the same source can result in different artifacts.
+
+## 3. What is Docker-in-Docker?
+
+Docker-in-Docker runs a separate Docker daemon as a CI service.
+
+Advantages:
+
+- Separate build daemon
+- More isolated from the host daemon
+
+Limitations:
+
+- May require privileged runner configuration
+- Requires correct TLS setup
+- Consumes additional resources
+
+## 4. Docker Socket Binding
+
+This method mounts the host Docker socket into the CI job.
+
+Risk:
+
+The job can access the host Docker daemon and may gain control over the host.
+
+This is a high-risk design for untrusted runners and projects.
+
+---
+
+# Chapter 13: Docker Troubleshooting
+
+## Scenario 1: A Container Does Not Start
+
+Commands:
+
+```bash
+docker ps -a
+docker logs <container>
+docker inspect <container>
+```
+
+Check:
+
+1. Exit code
+2. CMD and ENTRYPOINT
+3. Environment variables
+4. Permissions
+5. Volume mounts
+6. Dependencies
+7. Network
+8. Image version
+
+## Scenario 2: A Container Is in a Restart Loop
+
+```bash
+docker ps -a
+docker logs --tail 200 <container>
+docker inspect <container>
+```
+
+Common causes:
+
+- Application failure
+- Missing configuration
+- Database connection failure
+- Incorrect permissions
+- Missing environment variables
+- Incorrect startup command
+
+## Scenario 3: Docker Disk Usage Is Full
+
+```bash
+df -h
+df -i
+docker system df -v
+docker ps -a --size
+```
+
+Inspect container logs:
+
+```bash
+du -sh /var/lib/docker/containers/*
+```
+
+Cleanup must be based on identifying confirmed unused resources.
+
+Warning:
+
+```bash
+docker system prune -a --volumes
+```
+
+may delete important data and must not be executed blindly.
+
+## Scenario 4: A Container Cannot Access the Internet
+
+```bash
+docker exec <container> cat /etc/resolv.conf
+docker network inspect bridge
+ip route
+iptables -t nat -S
+```
+
+Check:
+
+- DNS
+- Gateway
+- IP forwarding
+- Firewall
+- NAT
+- Proxy
+- MTU
+
+## Scenario 5: Image Pull Fails with x509
+
+Check:
+
+- Certificate expiration
+- Subject Alternative Name
+- Certificate chain
+- CA trust
+- System time
+- DNS
+- TLS inspection
+
+Do not permanently disable TLS verification.
+
+---
+
+# Chapter 14: Docker Swarm and Orchestration
+
+## 1. What is Orchestration?
+
+Orchestration is the automated management of services and containers across multiple hosts.
+
+Important capabilities:
+
+- Scheduling
+- Service discovery
+- Load balancing
+- Health monitoring
+- Self-healing
+- Rolling updates
+- Scaling
+
+## 2. What is Docker Swarm?
+
+Docker Swarm is an orchestration capability in the Docker ecosystem.
+
+Main components:
+
+- Manager Node
+- Worker Node
+- Service
+- Task
+- Overlay Network
+
+## 3. Docker Compose versus Docker Swarm
+
+Compose is commonly used to manage multi-container applications on one host.
+
+Swarm is designed to manage services across multiple nodes.
+
+## 4. Docker Swarm versus Kubernetes
+
+Kubernetes provides a broader ecosystem and more extensive capabilities for scheduling, self-healing, service discovery, policies and extensibility.
+
+However, Kubernetes also has greater operational complexity.
+
+The choice should be based on organizational requirements, team skills and operational constraints.
+
+---
+
+# Chapter 15: Senior / Expert Interview Scenarios
+
+## Scenario 1: A Container Enters a Restart Loop After Deployment
+
+### Troubleshooting Approach
+
+Check status:
+
+```bash
+docker ps -a
+```
+
+Check logs:
+
+```bash
+docker logs --tail 200 <container>
+```
+
+Inspect state:
+
+```bash
+docker inspect <container>
+```
+
+Then investigate:
+
+1. Exit code
+2. Recent application changes
+3. Environment variables
+4. Permissions
+5. Volumes
+6. Dependencies
+7. Compare with the previous release
+
+If the new release is faulty, perform a controlled rollback after checking database migration compatibility.
+
+## Scenario 2: Docker Disk Usage Is Full
+
+Start with:
+
+```bash
+df -h
+df -i
+docker system df -v
+```
+
+Then:
+
+```bash
+docker ps -a --size
+docker image ls
+docker volume ls
+```
+
+Identify whether the issue is caused by:
+
+- Container logs
+- Images
+- Build cache
+- Volumes
+- Temporary files
+
+Never prune database volumes without verifying ownership and backup status.
+
+## Scenario 3: An Application Container Cannot Connect to a Database on the Host
+
+Important:
+
+`localhost` inside a container refers to the container itself, not the host.
+
+Check:
+
+- Network mode
+- Host address
+- Routes
+- Firewall
+- Database bind address
+- DNS
+
+Choose the solution based on the operating system and network architecture.
+
+## Scenario 4: Image Pull Fails with an x509 Error
+
+Troubleshooting steps:
+
+1. Check certificate validity
+2. Check system time
+3. Verify SAN
+4. Verify certificate chain
+5. Check Docker daemon CA trust
+6. Check DNS
+7. Check proxy and TLS inspection
+
+Install the corporate CA using the Docker-supported registry trust mechanism.
+
+## Scenario 5: Some Containers Do Not Start After a Host Reboot
+
+Check:
+
+```bash
+systemctl status docker
+systemctl status containerd
+docker ps -a
+```
+
+Then investigate:
+
+- Restart policies
+- Required mounts
+- Host service startup ordering
+- Network availability
+- Daemon errors
+- Dependency readiness
+
+## Scenario 6: A Critical Vulnerability Is Found in a Production Image
+
+Actions:
+
+1. Identify the exact image digest
+2. Identify the vulnerable package
+3. Assess exposure
+4. Build a patched image
+5. Scan again
+6. Test
+7. Sign the artifact
+8. Deploy through a controlled release process
+
+## Scenario 7: Container CPU Usage Is High
+
+```bash
+docker stats
+```
+
+Investigate:
+
+- CPU throttling
+- Worker count
+- Memory pressure
+- I/O wait
+- Network latency
+- Application behavior
+- CPU limits
+
+Increasing the CPU limit alone may not solve the root cause.
+
+## Scenario 8: Database Data Disappeared After Container Removal
+
+Do not perform additional destructive operations.
+
+Inspect:
+
+```bash
+docker inspect <container>
+```
+
+Check mounts and storage paths.
+
+If the data existed only in the container writable layer, removing the container removed that data.
+
+Restore from a valid backup or snapshot.
+
+## Scenario 9: A CI Runner Has Host Access Through the Docker Socket
+
+Actions:
+
+1. Isolate the runner
+2. Inspect host changes
+3. Preserve evidence
+4. Rotate exposed credentials
+5. Rebuild the runner
+6. Remove unnecessary socket access
+7. Use an isolated and controlled builder
+
+## Scenario 10: An Enterprise Service Requires High Availability
+
+Docker on a single host does not provide high availability.
+
+A suitable architecture should include:
+
+- Multiple replicas
+- Independent hosts
+- Load balancer
+- Health checks
+- Appropriate storage
+- HA database
+- Rolling deployment
+- Rollback
+- Monitoring
+- Backup and disaster recovery
+
+If multi-host scheduling and self-healing are required, evaluate an appropriate orchestrator.
+
+---
+
+# Final Interview Readiness Checklist
+
+- [ ] I can explain Docker architecture and the roles of dockerd, containerd and runc.
+- [ ] I understand Linux namespaces and cgroups.
+- [ ] I can install and troubleshoot Docker Engine.
+- [ ] I can write multi-stage Dockerfiles.
+- [ ] I can manage images and registries.
+- [ ] I can design Docker networks and volumes.
+- [ ] I can operate Docker Compose.
+- [ ] I can configure CPU and memory limits.
+- [ ] I can implement logging and monitoring.
+- [ ] I can harden Docker containers.
+- [ ] I can use Docker in CI/CD pipelines.
+- [ ] I can troubleshoot disk pressure, OOM, restart loops and TLS failures.
+- [ ] I understand Docker's limitations for HA and orchestration.
+
+---
+
+**End of Docker Interview Guide**
