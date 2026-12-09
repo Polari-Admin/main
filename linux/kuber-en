@@ -1,0 +1,190 @@
+# Kubernetes – Complete Training, Administration & Technical Interview Guide
+
+**Target Audience:** Linux System Administrators, System Administrators, DevOps Engineers, SRE Engineers  
+**Levels:** Junior / Mid-Level / Senior / Expert  
+**Environment:** Enterprise Data Center / On-Premises / Production  
+**Installation Method:** kubeadm + containerd  
+**Architecture:** Highly Available Kubernetes Cluster (3 Control Plane Nodes + Worker Nodes)
+
+---
+
+# Table of Contents
+
+1. Introduction to Kubernetes
+2. Kubernetes Architecture
+3. Control Plane Components
+4. etcd and Cluster State Management
+5. Kubernetes Installation Using kubeadm
+6. High Availability Kubernetes Architecture
+7. kubectl and Cluster Administration
+8. Pods and Workload Management
+9. Deployments, ReplicaSets and StatefulSets
+10. DaemonSets, Jobs and CronJobs
+11. Labels, Selectors and Namespaces
+12. Kubernetes Networking and CNI
+13. Services and Cluster DNS
+14. Ingress and Ingress Controllers
+15. Persistent Volumes and Storage Management
+16. ConfigMaps and Secrets
+17. Health Checks and Application Lifecycle
+18. RBAC and Kubernetes Security
+19. Helm and Application Deployment
+20. CI/CD Integration
+21. Monitoring and Logging
+22. Troubleshooting and Production Operations
+23. Backup, Restore and Disaster Recovery
+24. Cluster Upgrade and Maintenance
+25. Advanced Kubernetes Concepts
+26. Senior and Expert Interview Questions
+27. Real-World Troubleshooting Scenarios
+28. Enterprise Production Architecture
+29. Essential kubectl Commands
+30. Production Readiness Checklist
+
+---
+
+# Chapter 1: Introduction to Kubernetes
+
+## 1.1 What Is Kubernetes?
+
+Kubernetes is an open-source container orchestration platform used to deploy, manage, scale, and maintain containerized applications.
+
+Kubernetes automates:
+
+- Container Deployment
+- Application Scaling
+- Load Balancing
+- Service Discovery
+- Container Scheduling
+- Self-Healing
+- Rolling Updates
+- Rollbacks
+- Storage Orchestration
+- Configuration Management
+
+## 1.2 Why Do We Need Kubernetes?
+
+Consider an enterprise environment running multiple applications using Docker containers.
+
+Without an orchestration platform, administrators must manually:
+
+1. Start containers.
+2. Monitor container health.
+3. Restart failed containers.
+4. Distribute workloads across servers.
+5. Manage application networking.
+6. Configure storage.
+7. Perform application updates.
+8. Scale application instances.
+
+Kubernetes automates these operations.
+
+## 1.3 Kubernetes vs Docker
+
+Docker is a containerization platform used to build and run containers.
+
+Kubernetes is an orchestration platform that manages containerized workloads across multiple nodes.
+
+| Docker | Kubernetes |
+|---|---|
+| Builds and runs containers | Orchestrates containers |
+| Manages individual containers | Manages distributed workloads |
+| Provides container images | Uses container images |
+| Supports container networking | Provides cluster networking abstractions |
+| Can run standalone | Manages multi-node clusters |
+
+## 1.4 Important Kubernetes Concepts
+
+- Cluster
+- Node
+- Pod
+- Container
+- Deployment
+- ReplicaSet
+- StatefulSet
+- DaemonSet
+- Service
+- Ingress
+- ConfigMap
+- Secret
+- PersistentVolume
+- PersistentVolumeClaim
+- Namespace
+- ServiceAccount
+- Role
+- ClusterRole
+
+---
+
+# Chapter 2: Kubernetes Architecture
+
+## 2.1 What Is a Kubernetes Cluster?
+
+A Kubernetes Cluster is a collection of machines that run containerized applications.
+
+A cluster consists of:
+
+1. Control Plane Nodes
+2. Worker Nodes
+
+## 2.2 Control Plane
+
+The Control Plane manages the cluster.
+
+Its responsibilities include:
+
+- Cluster state management
+- Scheduling workloads
+- Managing APIs
+- Monitoring desired state
+- Managing controllers
+- Maintaining cluster coordination
+
+Main components:
+
+- kube-apiserver
+- kube-scheduler
+- kube-controller-manager
+- etcd
+- cloud-controller-manager (when applicable)
+
+## 2.3 Worker Nodes
+
+Worker Nodes run application workloads.
+
+Main components:
+
+- kubelet
+- kube-proxy (depending on the network implementation)
+- Container Runtime
+- CNI components
+
+## 2.4 Kubernetes Architecture Diagram
+
+```text
+                    Administrator
+                          |
+                          |
+                       kubectl
+                          |
+                          |
+                    Load Balancer
+                          |
+              +-----------+-----------+
+              |           |           |
+           Master-01   Master-02   Master-03
+              |           |           |
+          API Server  API Server  API Server
+              |           |           |
+              +-----------+-----------+
+                          |
+                        etcd
+                    (3 Members)
+                          |
+             +------------+------------+
+             |            |            |
+          Worker-01   Worker-02   Worker-03
+             |            |            |
+           Pods         Pods         Pods
+             |            |            |
+         Containers   Containers   Containers
