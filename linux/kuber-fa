@@ -1,0 +1,249 @@
+# راهنمای جامع مصاحبه Kubernetes — فارسی
+
+> مناسب مصاحبه‌های DevOps، System Administrator و Kubernetes Administrator  
+> نسخه‌ها و دستورات ممکن است با توجه به نسخهٔ Kubernetes و ابزار نصب متفاوت باشند.
+
+## فهرست مطالب
+
+1. مفاهیم پایه و معماری
+2. Control Plane و etcd
+3. Worker Node و چرخهٔ عمر Pod
+4. نصب و راه‌اندازی کلاستر
+5. منابع و دستورات kubectl
+6. Workloadها و مدیریت منابع
+7. شبکه، Service و DNS
+8. Ingress
+9. Storage و Persistent Volume
+10. ConfigMap و Secret
+11. Health Check و خاتمهٔ Graceful
+12. امنیت و RBAC
+13. Helm و CI/CD
+14. Monitoring و Logging
+15. عیب‌یابی سناریویی
+16. Backup و Disaster Recovery
+17. Upgrade و نگهداری
+18. سناریوهای سطح ارشد
+19. چک‌لیست Production
+
+---
+
+## 1. مفاهیم پایه و معماری
+
+### Kubernetes چیست؟
+
+Kubernetes یک پلتفرم متن‌باز برای مدیریت و هماهنگ‌سازی کانتینرهاست. وظایفی مانند زمان‌بندی Podها، مدیریت وضعیت مطلوب، سرویس‌دهی شبکه، مقیاس‌پذیری و بازیابی workloadها را انجام می‌دهد.
+
+### تفاوت Container و Pod چیست؟
+
+- Container واحد اجرای برنامه است.
+- Pod کوچک‌ترین واحد قابل زمان‌بندی در Kubernetes است.
+- یک Pod می‌تواند یک یا چند Container داشته باشد.
+- Containerهای یک Pod شبکه و IP مشترک دارند و می‌توانند از Volumeهای مشترک استفاده کنند.
+- معمولاً هر برنامه در یک Container جدا اجرا می‌شود؛ چند Container در یک Pod زمانی مناسب‌اند که چرخهٔ عمر و ارتباط نزدیکی داشته باشند.
+
+### تفاوت Control Plane و Worker Node چیست؟
+
+Control Plane وضعیت کلاستر را مدیریت می‌کند. Worker Nodeها محل اجرای Podها هستند.
+
+اجزای اصلی Control Plane:
+
+- `kube-apiserver`: نقطهٔ ورود درخواست‌های Kubernetes.
+- `etcd`: ذخیره‌سازی وضعیت و داده‌های کلاستر.
+- `kube-scheduler`: انتخاب Node برای Podهای زمان‌بندی‌نشده.
+- `kube-controller-manager`: اجرای Controllerها برای نزدیک‌کردن وضعیت واقعی به وضعیت مطلوب.
+- `cloud-controller-manager`: اتصال به قابلیت‌های Cloud Provider، در صورت استفاده.
+
+اجزای اصلی Worker Node:
+
+- `kubelet`: مدیریت Podها روی Node.
+- Container Runtime: اجرای Containerها؛ مانند containerd.
+- Network Plugin یا CNI: فراهم‌کردن شبکهٔ Podها.
+- `kube-proxy` یا پیاده‌سازی جایگزین شبکه: پیاده‌سازی مسیر دسترسی Serviceها، بسته به CNI و معماری.
+
+### Kubernetes چگونه وضعیت مطلوب را حفظ می‌کند؟
+
+کاربر وضعیت مطلوب را در API ثبت می‌کند. Controllerها وضعیت واقعی را مشاهده می‌کنند و برای رسیدن به وضعیت مطلوب اقدام می‌کنند. این چرخه را Reconciliation Loop می‌نامند.
+
+مثال: اگر Deployment سه Replica داشته باشد و یک Pod حذف شود، ReplicaSet متوجه کاهش تعداد Podها می‌شود و Pod جایگزین ایجاد می‌کند.
+
+### Declarative و Imperative چه تفاوتی دارند؟
+
+- Declarative: وضعیت مطلوب را در YAML تعریف می‌کنیم و Kubernetes برای رسیدن به آن تلاش می‌کند.
+- Imperative: مستقیماً دستور انجام یک عمل را صادر می‌کنیم.
+
+روش Declarative برای مدیریت نسخه‌دار و تکرارپذیر منابع در محیط Production معمولاً مناسب‌تر است.
+
+---
+
+## 2. Control Plane و etcd
+
+### kube-apiserver چه وظیفه‌ای دارد؟
+
+- دریافت درخواست‌های API
+- احراز هویت و مجوزدهی
+- اعتبارسنجی درخواست‌ها
+- اجرای Admission Control
+- خواندن و نوشتن داده‌ها در etcd
+
+### etcd چیست؟
+
+etcd یک key-value store توزیع‌شده است که وضعیت پایدار کلاستر در آن نگهداری می‌شود.
+
+نکات مهم:
+
+- در معماری HA معمولاً از تعداد فرد عضو استفاده می‌شود؛ برای مثال 3 یا 5 عضو.
+- برای حفظ quorum، تعداد اعضای در دسترس باید بیشتر از نصف اعضا باشد.
+- از دست‌رفتن quorum می‌تواند عملیات نوشتن را مختل کند.
+- Backup از etcd باید به‌صورت منظم و با روش سازگار با نسخه انجام شود.
+- دسترسی شبکه و گواهی‌های TLS برای etcd بسیار حساس‌اند.
+
+### Quorum چیست؟
+
+Quorum حداقل تعداد اعضایی است که برای تصمیم‌گیری و ادامهٔ عملیات موردنیاز است.
+
+برای کلاستر 3 عضوی، quorum برابر 2 است. اگر دو عضو از دسترس خارج شوند، کلاستر quorum ندارد.
+
+### Scheduler چگونه Node را انتخاب می‌کند؟
+
+Scheduler ابتدا Nodeهای نامناسب را با توجه به محدودیت‌ها و شرایط حذف می‌کند و سپس Nodeهای باقی‌مانده را امتیازدهی می‌کند.
+
+عوامل مهم:
+
+- منابع درخواستی Pod
+- Node Selector و Node Affinity
+- Taints و Tolerations
+- Topology Spread Constraints
+- محدودیت‌های Volume و Storage
+- وضعیت و ظرفیت Node
+
+### Controller Manager چیست؟
+
+Controllerها وضعیت منابع را پیوسته بررسی می‌کنند. برای مثال:
+
+- Deployment Controller
+- ReplicaSet Controller
+- Node Controller
+- Job Controller
+- EndpointSlice Controller
+
+Controllerها معمولاً وضعیت مطلوب را مستقیماً اجرا نمی‌کنند؛ بلکه با ایجاد یا تغییر منابع دیگر، سیستم را به آن نزدیک می‌کنند.
+
+---
+
+## 3. Worker Node و چرخهٔ عمر Pod
+
+### چرخهٔ عمر Pod
+
+وضعیت‌های رایج Pod:
+
+- `Pending`
+- `Running`
+- `Succeeded`
+- `Failed`
+- `Unknown`
+
+`CrashLoopBackOff` یک Phase نیست؛ معمولاً نشان می‌دهد Container پس از اجرا بارها خارج شده و Kubernetes با تأخیر افزایشی آن را دوباره راه‌اندازی می‌کند.
+
+### وقتی Pod ساخته می‌شود چه اتفاقی می‌افتد؟
+
+1. درخواست به API Server می‌رسد.
+2. شیء Pod در etcd ذخیره می‌شود.
+3. Scheduler برای Pod یک Node انتخاب می‌کند.
+4. kubelet آن Node از تخصیص Pod مطلع می‌شود.
+5. kubelet از Container Runtime می‌خواهد Containerها را ایجاد کند.
+6. CNI شبکهٔ Pod را آماده می‌کند.
+7. Volumeها Mount می‌شوند.
+8. Containerها اجرا می‌شوند.
+9. وضعیت Pod و Containerها به API Server گزارش می‌شود.
+
+ترتیب دقیق برخی مراحل به پیاده‌سازی و نوع Volume یا Network Plugin بستگی دارد.
+
+### تفاوت Pod و Deployment چیست؟
+
+Pod یک واحد اجرایی است و به‌تنهایی تضمین مناسبی برای حفظ تعداد Replicaها یا rollout ارائه نمی‌کند.
+
+Deployment برای مدیریت Stateless Workloadها استفاده می‌شود و معمولاً ReplicaSet و Podها را مدیریت می‌کند.
+
+### تفاوت Deployment و StatefulSet چیست؟
+
+Deployment برای workloadهایی مناسب است که هویت پایدار اختصاصی ندارند.
+
+StatefulSet برای workloadهایی مناسب است که به هویت شبکه‌ای پایدار، ترتیب ایجاد یا حذف، یا Persistent Volume مستقل برای هر Replica نیاز دارند.
+
+### DaemonSet چیست؟
+
+DaemonSet معمولاً یک Pod روی هر Node واجد شرایط اجرا می‌کند. کاربردها:
+
+- Node Exporter
+- Log Agent
+- Network Agent
+- Storage Agent
+
+### Job و CronJob چیست؟
+
+- Job اجرای یک کار تا تکمیل موفق را مدیریت می‌کند.
+- CronJob اجرای زمان‌بندی‌شدهٔ Jobها را تعریف می‌کند.
+
+---
+
+## 4. نصب و راه‌اندازی کلاستر
+
+### اجزای لازم برای نصب kubeadm
+
+در نصب مبتنی بر kubeadm معمولاً به این موارد نیاز داریم:
+
+- Linux سازگار
+- Container Runtime مانند containerd
+- kubelet
+- kubeadm
+- kubectl
+- تنظیمات شبکه و فایروال
+- CNI Plugin
+- تنظیمات Swap و Kernel در صورت نیاز نسخه و Runtime
+
+### چرا Container Runtime لازم است؟
+
+Kubernetes برای اجرای Containerها به Runtime نیاز دارد. در نصب‌های رایج، containerd استفاده می‌شود.
+
+### نمونهٔ مراحل کلی نصب با kubeadm
+
+> این نمونه فقط ترتیب کلی را نشان می‌دهد؛ نسخهٔ Kubernetes، Runtime، CNI، شبکه و تنظیمات سیستم باید پیش از اجرا مشخص شوند.
+
+1. آماده‌سازی همهٔ Nodeها
+2. نصب و پیکربندی Container Runtime
+3. نصب نسخهٔ هماهنگ kubelet، kubeadm و kubectl
+4. اجرای `kubeadm init` روی Control Plane اول
+5. تنظیم kubeconfig برای مدیر کلاستر
+6. نصب CNI
+7. Join کردن Control Planeهای دیگر در معماری HA
+8. Join کردن Worker Nodeها
+9. بررسی Nodeها و System Podها
+
+### معماری HA برای Control Plane
+
+معماری رایج:
+
+- سه Control Plane
+- etcd محلی یا معماری etcd مستقل و پشتیبانی‌شده
+- Load Balancer یا Virtual IP برای Kubernetes API
+- چند Worker Node
+- CNI و Storage مناسب Production
+
+Load Balancer باید به API Serverهای سالم هدایت کند. در طراحی HA، خرابی یک Control Plane نباید دسترسی به API را به‌طور کامل قطع کند.
+
+### چه زمانی از etcd مستقل استفاده می‌کنیم؟
+
+etcd مستقل می‌تواند جداسازی عملیاتی و کنترل بیشتری فراهم کند، اما تعداد سرورها، شبکه، نگهداری و پیچیدگی بیشتری دارد. انتخاب معماری باید بر اساس نیاز Availability، توان عملیاتی و پشتیبانی سازمان انجام شود.
+
+---
+
+## 5. منابع و دستورات kubectl
+
+### مشاهدهٔ منابع
+
+```bash
+kubectl get nodes
+kubectl get pods -A
+kubectl get deployments -A
+kubectl get services -A
+kubectl get events -A --sort-by=.lastTimestamp
