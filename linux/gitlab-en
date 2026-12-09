@@ -1,0 +1,1048 @@
+
+# Comprehensive GitLab Interview Guide
+## For System Administrators and DevOps Engineers — Junior to Senior/Expert
+
+This document covers GitLab administration, CI/CD, infrastructure, security, troubleshooting, and enterprise architecture.
+
+## Table of Contents
+
+1. GitLab Architecture
+2. GitLab Installation
+3. Omnibus Administration
+4. User and Access Management
+5. Git and Repository Management
+6. GitLab CI/CD
+7. GitLab Runner
+8. Variables and Secrets
+9. Artifacts and Cache
+10. Container Registry
+11. Kubernetes Integration
+12. Backup and Restore
+13. High Availability
+14. PostgreSQL, Redis, and Gitaly
+15. Monitoring and Logging
+16. Security and Hardening
+17. Upgrade and Migration
+18. Troubleshooting Scenarios
+19. Architecture Design Scenarios
+20. Senior and Expert Questions
+
+---
+
+# 1. GitLab Architecture
+
+### Q1: What is GitLab?
+
+**Answer:**
+
+GitLab is a DevOps platform that provides:
+
+- Git Repository Management
+- Source Code Management
+- Merge Requests
+- Issue Tracking
+- CI/CD
+- Container Registry
+- Package Registry
+- Security Scanning
+- Deployment Management
+- User and Access Management
+
+Git is a distributed version control system. GitLab is a platform built around Git to support collaboration and software delivery.
+
+### Q2: What are the main GitLab components?
+
+| Component | Responsibility |
+|---|---|
+| Nginx | HTTP/HTTPS entry point |
+| GitLab Workhorse | Request proxy and file transfer |
+| Puma | Rails application server |
+| Sidekiq | Background job processing |
+| PostgreSQL | Main database |
+| Redis | Cache and queues |
+| Gitaly | Git repository operations |
+| GitLab Shell | SSH Git operations |
+| Prometheus | Metrics collection |
+| Object Storage | Artifact and file storage |
+
+### Q3: What is the difference between Puma and Sidekiq?
+
+**Answer:**
+
+Puma handles web application requests.
+
+Sidekiq processes background jobs such as asynchronous tasks, notifications, and other queued operations.
+
+### Q4: What is Gitaly?
+
+**Answer:**
+
+Gitaly is the service responsible for Git repository operations.
+
+Examples:
+
+- Clone
+- Fetch
+- Push
+- Repository maintenance
+- Git object management
+
+### Q5: What is the difference between GitLab Self-Managed and GitLab.com?
+
+**Answer:**
+
+With Self-Managed, the organization manages installation, infrastructure, security, backup, upgrades, and availability.
+
+With GitLab.com, the provider operates the underlying platform.
+
+---
+
+# 2. GitLab Installation
+
+### Q6: What should be checked before installing GitLab?
+
+**Answer:**
+
+1. Operating system compatibility
+2. CPU and RAM
+3. Disk capacity
+4. DNS and FQDN
+5. TLS certificates
+6. Firewall
+7. Required ports
+8. SMTP
+9. LDAP or Active Directory
+10. Backup strategy
+11. HA requirements
+12. Storage requirements
+
+### Q7: Where is the main GitLab configuration file?
+
+```bash
+/etc/gitlab/gitlab.rb
+```
+
+Apply configuration:
+
+```bash
+sudo gitlab-ctl reconfigure
+```
+
+### Q8: How do you configure the external URL?
+
+```ruby
+external_url 'https://gitlab.example.com'
+```
+
+Then:
+
+```bash
+sudo gitlab-ctl reconfigure
+```
+
+### Q9: What are common GitLab administration commands?
+
+```bash
+sudo gitlab-ctl status
+sudo gitlab-ctl restart
+sudo gitlab-ctl reconfigure
+sudo gitlab-ctl tail
+sudo gitlab-ctl show-config
+sudo gitlab-rake gitlab:check
+sudo gitlab-rake gitlab:env:info
+```
+
+### Q10: How do you check system resources?
+
+```bash
+free -h
+df -h
+df -i
+uptime
+top
+```
+
+---
+
+# 3. GitLab Omnibus Administration
+
+### Q11: What is GitLab Omnibus?
+
+**Answer:**
+
+Omnibus is a packaging and installation method that bundles many GitLab components.
+
+Benefits:
+
+- Simplified installation
+- Centralized service management
+- Configuration through gitlab.rb
+- Service control through gitlab-ctl
+
+### Q12: What is the difference between reconfigure and restart?
+
+**Answer:**
+
+`reconfigure` applies settings from gitlab.rb and regenerates managed service configuration.
+
+`restart` stops and starts a service.
+
+### Q13: Where are GitLab logs stored?
+
+```bash
+/var/log/gitlab/
+```
+
+Useful commands:
+
+```bash
+sudo gitlab-ctl tail
+sudo gitlab-ctl tail nginx
+sudo gitlab-ctl tail puma
+sudo gitlab-ctl tail sidekiq
+```
+
+---
+
+# 4. User and Access Management
+
+### Q14: What are common GitLab roles?
+
+- Guest
+- Planner, where available
+- Reporter
+- Developer
+- Maintainer
+- Owner
+
+Exact permissions depend on the GitLab version and subscription tier.
+
+### Q15: What is a Protected Branch?
+
+**Answer:**
+
+A Protected Branch restricts operations on important branches.
+
+Examples:
+
+- Prevent direct pushes to main
+- Restrict merge permissions
+- Require code review
+- Require successful pipelines
+- Restrict branch deletion
+
+### Q16: What is the difference between a Group and a Project?
+
+**Answer:**
+
+A Group organizes projects and manages shared users and permissions.
+
+A Project contains its own repository, issues, pipelines, and configuration.
+
+### Q17: What is LDAP integration used for?
+
+**Answer:**
+
+LDAP integration connects GitLab to enterprise identity services such as Active Directory.
+
+Benefits:
+
+- Centralized user management
+- Enterprise authentication
+- Reduced local account administration
+- Integration with organizational policies
+
+---
+
+# 5. Git and Repository Management
+
+### Q18: What is the difference between Clone, Fetch, and Pull?
+
+```bash
+git clone https://gitlab.example.com/group/project.git
+
+git fetch origin
+
+git pull origin main
+```
+
+- Clone: Creates a local repository copy.
+- Fetch: Downloads remote changes without integrating them into the current branch.
+- Pull: Fetches and then merges or rebases, depending on configuration.
+
+### Q19: What is a Merge Request?
+
+**Answer:**
+
+A Merge Request is a controlled process for reviewing and merging changes from one branch into another.
+
+Features:
+
+- Code Review
+- Approval
+- Pipeline Validation
+- Discussion
+- Change Tracking
+
+### Q20: What is the difference between Merge and Rebase?
+
+**Answer:**
+
+Merge integrates branch histories, sometimes creating a merge commit.
+
+Rebase replays commits on top of a new base.
+
+Rebasing shared public branches requires caution because it rewrites commit history.
+
+---
+
+# 6. GitLab CI/CD
+
+### Q21: What is GitLab CI/CD?
+
+**Answer:**
+
+GitLab CI/CD automates Build, Test, and Deploy processes.
+
+The pipeline is commonly defined in:
+
+```text
+.gitlab-ci.yml
+```
+
+### Q22: What is a Pipeline?
+
+A Pipeline is a collection of jobs and stages triggered by events such as Push or Merge Request.
+
+### Q23: What is the difference between Stage and Job?
+
+A Stage is a logical pipeline phase.
+
+A Job is a specific execution unit within a stage.
+
+### Q24: Write a basic GitLab pipeline.
+
+```yaml
+stages:
+  - build
+  - test
+  - deploy
+
+build:
+  stage: build
+  image: alpine:3.20
+  script:
+    - echo "Building application"
+
+test:
+  stage: test
+  image: alpine:3.20
+  script:
+    - echo "Running tests"
+
+deploy:
+  stage: deploy
+  image: alpine:3.20
+  script:
+    - echo "Deploying application"
+  when: manual
+```
+
+### Q25: What is the difference between before_script and script?
+
+**Answer:**
+
+`before_script` runs preliminary commands.
+
+`script` runs the main job commands.
+
+### Q26: What is the difference between rules and only/except?
+
+**Answer:**
+
+`rules` provides a more flexible way to determine when jobs should be included.
+
+It is generally preferred for new pipeline designs.
+
+### Q27: What is needs?
+
+**Answer:**
+
+`needs` defines direct dependencies between jobs and can improve pipeline parallelism.
+
+### Q28: How do you optimize a pipeline?
+
+**Answer:**
+
+- Run independent jobs in parallel.
+- Use cache correctly.
+- Use needs.
+- Skip unnecessary jobs.
+- Use lightweight Docker images.
+- Increase runner capacity where needed.
+- Reduce unnecessary artifacts.
+- Measure job execution time.
+
+---
+
+# 7. GitLab Runner
+
+### Q29: What is GitLab Runner?
+
+**Answer:**
+
+GitLab Runner is the execution agent for CI/CD jobs.
+
+GitLab manages the pipeline and Runner executes the jobs.
+
+### Q30: What are the main Executor types?
+
+| Executor | Description |
+|---|---|
+| Shell | Executes directly on the host |
+| Docker | Executes inside containers |
+| Kubernetes | Executes inside Pods |
+| Instance | Uses an instance environment |
+| Custom | Custom execution environment |
+
+### Q31: How do you check Runner status?
+
+```bash
+sudo gitlab-runner --version
+sudo gitlab-runner verify
+sudo gitlab-runner list
+sudo systemctl status gitlab-runner
+sudo journalctl -u gitlab-runner -n 100
+```
+
+### Q32: Why can a Runner become offline?
+
+Possible causes:
+
+1. Runner service stopped
+2. DNS failure
+3. Firewall issue
+4. TLS certificate problem
+5. Invalid token
+6. System clock mismatch
+7. Network connectivity problem
+8. Incorrect config.toml
+
+### Q33: Where is the Runner configuration file?
+
+Usually:
+
+```bash
+/etc/gitlab-runner/config.toml
+```
+
+Example:
+
+```toml
+concurrent = 4
+
+[[runners]]
+  name = "docker-runner"
+  url = "https://gitlab.example.com"
+  executor = "docker"
+
+  [runners.docker]
+    image = "alpine:3.20"
+    privileged = false
+    volumes = ["/cache"]
+```
+
+---
+
+# 8. Variables and Secrets
+
+### Q34: Where can CI/CD variables be defined?
+
+At different levels:
+
+- Instance
+- Group
+- Project
+- Pipeline
+- Job
+
+### Q35: What is a Protected Variable?
+
+A variable restricted to protected branches or tags.
+
+### Q36: What is a Masked Variable?
+
+A variable whose value GitLab attempts to hide in job logs.
+
+Masking does not fully protect a secret from malicious pipeline code.
+
+### Q37: How do you secure secrets?
+
+**Answer:**
+
+- Never commit secrets to Git.
+- Use Protected Variables.
+- Use Masked Variables where appropriate.
+- Restrict variable scope.
+- Use least-privilege tokens.
+- Rotate tokens regularly.
+- Use Vault or another secret manager.
+- Prevent secret output in job logs.
+
+---
+
+# 9. Artifacts and Cache
+
+### Q38: What is an Artifact?
+
+An Artifact is a job output that can be downloaded or passed to other jobs.
+
+### Q39: What is Cache?
+
+Cache stores rebuildable data, such as software dependencies, to reduce pipeline execution time.
+
+### Q40: What is the difference between Artifact and Cache?
+
+| Artifact | Cache |
+|---|---|
+| Job output | Rebuildable data |
+| Transfers outputs between jobs | Reduces execution time |
+| Can be retained and downloaded | Optimization mechanism |
+| Has expiration settings | Uses cache keys |
+
+---
+
+# 10. Container Registry
+
+### Q41: What is GitLab Container Registry?
+
+**Answer:**
+
+A service for storing and distributing Docker/OCI images.
+
+### Q42: How do you push an image to GitLab Registry?
+
+```bash
+docker login registry.example.com
+
+docker build -t registry.example.com/group/app:1.0.0 .
+
+docker push registry.example.com/group/app:1.0.0
+```
+
+In CI/CD, use GitLab predefined variables where appropriate.
+
+### Q43: What is the difference between Tag and Digest?
+
+**Answer:**
+
+A Tag is a mutable image reference.
+
+A Digest is a content-based identifier and is more reliable for reproducible deployments.
+
+---
+
+# 11. Kubernetes Integration
+
+### Q44: How can GitLab connect to Kubernetes?
+
+Common tools and methods include:
+
+- kubectl
+- Helm
+- Kubernetes Agent
+
+### Q45: How do you deploy to Kubernetes?
+
+Conceptual example:
+
+```yaml
+deploy_uat:
+  stage: deploy
+  image: alpine/helm:3.16.4
+  script:
+    - helm upgrade --install myapp ./chart
+      --namespace myapp-uat
+      --create-namespace
+  environment:
+    name: uat
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+```
+
+This job requires secure authentication and restricted Kubernetes permissions.
+
+### Q46: Why should a pipeline not use Cluster Admin?
+
+**Answer:**
+
+If its token is exposed or malicious code executes, an attacker could gain full cluster control.
+
+Use Roles and RoleBindings with minimum required permissions.
+
+---
+
+# 12. Backup and Restore
+
+### Q47: How do you create a GitLab backup?
+
+```bash
+sudo gitlab-backup create
+```
+
+### Q48: Which configuration files should be backed up separately?
+
+For Omnibus, typically:
+
+```text
+/etc/gitlab/gitlab.rb
+/etc/gitlab/gitlab-secrets.json
+```
+
+Object Storage, Registry, and external services must also be considered separately.
+
+### Q49: Why is backup alone insufficient?
+
+**Answer:**
+
+A backup is not proven until restoration has been tested.
+
+Define:
+
+- RPO
+- RTO
+- Backup Retention
+- Backup Destination
+- Encryption
+- Restore Testing
+
+---
+
+# 13. High Availability and Load Balancing
+
+### Q50: Does running GitLab on two servers automatically provide HA?
+
+**Answer:**
+
+No.
+
+The following components must also be considered:
+
+- Load Balancer
+- Rails/Puma
+- Sidekiq
+- PostgreSQL
+- Redis
+- Gitaly
+- Object Storage
+- DNS
+- Backup
+- Network
+
+### Q51: What does a production HA architecture look like?
+
+**Answer:**
+
+The design depends on concurrent users, repository size, and CI workload.
+
+Possible components:
+
+- Two Load Balancers
+- Multiple Application Nodes
+- Separate Sidekiq Nodes
+- PostgreSQL HA
+- Redis HA
+- Gitaly Cluster
+- Praefect
+- Object Storage
+- Backup Server
+- Monitoring Server
+
+This is a conceptual topology. The final design must match the official Reference Architecture for the installed GitLab version.
+
+### Q52: What is Praefect?
+
+**Answer:**
+
+Praefect is the coordination layer for a Gitaly Cluster. It supports repository replica management and availability.
+
+---
+
+# 14. Monitoring and Logging
+
+### Q53: What should be monitored?
+
+- CPU
+- RAM
+- Disk
+- Disk Inodes
+- PostgreSQL
+- Redis
+- Gitaly
+- Sidekiq Queue
+- Puma
+- Runner
+- Pipeline Duration
+- HTTP Error Rate
+- Registry Storage
+- Certificate Expiration
+
+### Q54: What do you do if GitLab becomes slow?
+
+**Answer:**
+
+1. Check CPU and RAM.
+2. Check disk I/O.
+3. Check PostgreSQL.
+4. Check Redis.
+5. Check Gitaly.
+6. Check Sidekiq queues.
+7. Check network connectivity.
+8. Inspect logs.
+9. Check the load balancer.
+
+---
+
+# 15. Security and Hardening
+
+### Q55: What are important GitLab security practices?
+
+- Enable MFA.
+- Use TLS.
+- Restrict user permissions.
+- Use Protected Branches.
+- Use Protected Environments.
+- Restrict tokens.
+- Isolate runners.
+- Secure secrets.
+- Encrypt backups.
+- Enable audit logging.
+- Apply security updates.
+
+### Q56: How do you troubleshoot x509 errors on a Runner?
+
+```bash
+openssl s_client \
+  -connect gitlab.example.com:443 \
+  -servername gitlab.example.com \
+  -showcerts
+
+curl -Iv https://gitlab.example.com
+```
+
+Check:
+
+- Certificate validity
+- SAN
+- Certificate chain
+- CA trust
+- System time
+- TLS termination
+
+Disabling certificate verification is not a permanent solution.
+
+---
+
+# 16. Upgrade and Migration
+
+### Q57: What do you do before upgrading GitLab?
+
+1. Check the current version.
+2. Review the required upgrade path.
+3. Identify mandatory intermediate versions.
+4. Create a backup.
+5. Test restoration.
+6. Check disk capacity.
+7. Check PostgreSQL compatibility.
+8. Test in a lab environment.
+9. Schedule a maintenance window.
+10. Run health checks after upgrading.
+
+### Q58: Can all GitLab versions be upgraded in one step?
+
+**Answer:**
+
+No. Some upgrade paths require specific intermediate versions. Always check the official upgrade path documentation.
+
+---
+
+# 17. Practical Troubleshooting Scenarios
+
+## Scenario 1: GitLab returns HTTP 502
+
+Checks:
+
+```bash
+sudo gitlab-ctl status
+sudo gitlab-ctl tail nginx
+sudo gitlab-ctl tail gitlab-workhorse
+sudo gitlab-ctl tail puma
+
+free -h
+df -h
+```
+
+Possible causes:
+
+- Puma is stopped.
+- System resources are exhausted.
+- Backend timeout.
+- Socket issue.
+- Internal network problem.
+
+Solution:
+
+Identify the failing component from logs and recover that component instead of blindly restarting the entire stack.
+
+## Scenario 2: Runner is offline
+
+Checks:
+
+```bash
+sudo systemctl status gitlab-runner
+
+sudo journalctl \
+  -u gitlab-runner \
+  --since "1 hour ago"
+
+sudo gitlab-runner verify
+
+curl -Iv https://gitlab.example.com
+```
+
+Investigate:
+
+- DNS
+- TLS
+- Token
+- Firewall
+- Network
+- Runner configuration
+
+## Scenario 3: Pipeline remains Pending
+
+Possible causes:
+
+- No suitable Runner.
+- Runner tags do not match job tags.
+- Runner is disabled.
+- Protected Runner restrictions.
+- Runner capacity is exhausted.
+- Runner has no access to the project.
+
+## Scenario 4: SSH Clone fails
+
+```bash
+ssh -T git@gitlab.example.com
+
+nc -vz gitlab.example.com 22
+
+sudo gitlab-ctl tail gitlab-shell
+```
+
+Investigate:
+
+- SSH port
+- Firewall
+- SSH key
+- GitLab Shell
+- Gitaly
+- Repository permissions
+
+## Scenario 5: Certificate error in a Pipeline
+
+Error:
+
+```text
+x509: certificate signed by unknown authority
+```
+
+Troubleshooting:
+
+1. Identify the actual TLS destination.
+2. Inspect the certificate chain.
+3. Install the corporate CA in the correct environment.
+4. Check the Runner or job-container trust store.
+5. Check Docker Daemon trust if Registry access is involved.
+
+## Scenario 6: Disk space is exhausted
+
+```bash
+df -h
+
+df -i
+
+sudo du -xhd1 /var/opt/gitlab | sort -h
+
+sudo du -xhd1 /var/log/gitlab | sort -h
+```
+
+Identify the component consuming storage before deleting anything.
+
+Never manually delete internal GitLab or database files.
+
+## Scenario 7: Pipeline is not created after a YAML change
+
+Check:
+
+- YAML syntax
+- workflow: rules
+- Job rules
+- Branch conditions
+- Variables
+- CI Lint
+
+## Scenario 8: Sidekiq queue is growing
+
+Check:
+
+- Queue depth
+- Job failures
+- Redis
+- PostgreSQL
+- CPU
+- RAM
+- Worker capacity
+
+Increasing worker count without checking database pressure can make the issue worse.
+
+---
+
+# 18. Architecture Design Scenarios
+
+## Scenario 9: Design GitLab for an organization with several hundred users
+
+Requirements:
+
+1. Collect concurrent user counts.
+2. Measure repository size.
+3. Measure pipeline workload.
+4. Design load balancers.
+5. Separate application and background workers.
+6. Design PostgreSQL HA.
+7. Design Redis HA.
+8. Design Gitaly.
+9. Design Object Storage.
+10. Design backup and DR.
+11. Implement monitoring.
+12. Test failover.
+
+## Scenario 10: Design CI/CD for Dev, UAT, and Production
+
+Requirements:
+
+- Protected Branches
+- Protected Environments
+- Protected Variables
+- Approval
+- Separate Runners
+- Kubernetes RBAC
+- Image Digest
+- Deployment Strategy
+- Rollback
+
+## Scenario 11: GitLab in an internet-restricted network
+
+Requirements:
+
+- Internal package repository
+- Internal container registry
+- Mirrored container images
+- Corporate CA
+- Internal NTP
+- Internal DNS
+- Dependency management
+- Controlled patch imports
+- Hash and signature verification
+
+## Scenario 12: Registry is unavailable while GitLab UI works
+
+Check:
+
+- DNS
+- TLS
+- Reverse Proxy
+- Registry service
+- Storage
+- Token permissions
+- Firewall
+- Upload size limits
+
+---
+
+# 19. Senior and Expert Questions
+
+### Q59: Why can shared runners be dangerous?
+
+**Answer:**
+
+Jobs can execute arbitrary code. A shared Runner may have access to sensitive networks or credentials, creating a cross-project security risk.
+
+### Q60: What is the difference between Gitaly and PostgreSQL?
+
+**Answer:**
+
+PostgreSQL stores GitLab metadata and structured application data.
+
+Gitaly manages Git repository operations and repository data.
+
+### Q61: What is the difference between RPO and RTO?
+
+**Answer:**
+
+RPO is the maximum acceptable data loss measured in time.
+
+RTO is the maximum acceptable time to restore service.
+
+### Q62: What is GitLab Geo?
+
+**Answer:**
+
+GitLab Geo supports geographically distributed deployments and secondary-site scenarios. It is not a complete replacement for backup and disaster recovery.
+
+### Q63: How do you prevent duplicate pipelines?
+
+**Answer:**
+
+Use carefully designed `workflow: rules` and align job rules with pipeline sources such as Push and Merge Request.
+
+---
+
+# 20. Final Interview Checklist
+
+- [ ] GitLab architecture
+- [ ] Omnibus components
+- [ ] Nginx and Workhorse
+- [ ] Puma and Sidekiq
+- [ ] PostgreSQL and Redis
+- [ ] Gitaly and Praefect
+- [ ] Installation and configuration
+- [ ] Git and Repository management
+- [ ] Merge Requests
+- [ ] Protected Branches
+- [ ] CI/CD
+- [ ] GitLab Runner
+- [ ] Executors
+- [ ] Docker Registry
+- [ ] Kubernetes deployment
+- [ ] Secret management
+- [ ] Backup and Restore
+- [ ] HA and Load Balancing
+- [ ] Monitoring
+- [ ] Troubleshooting
+- [ ] Upgrade and Migration
+- [ ] Production architecture design
+
+---
+
+# Official Documentation
+
+- https://docs.gitlab.com/
+- https://about.gitlab.com/install/
+- https://docs.gitlab.com/administration/reference_architectures/
+- https://docs.gitlab.com/runner/
+- https://docs.gitlab.com/ci/yaml/
+- https://docs.gitlab.com/administration/backup_restore/
+- https://docs.gitlab.com/update/
+
+**Note:** Before running commands in production, verify the documentation for your installed GitLab version. HA architecture and upgrade paths must match the actual version and workload.
