@@ -1,0 +1,150 @@
+# مرجع جامع آموزش و مصاحبه تخصصی Ansible
+## Ansible Interview & Practical Operations Guide
+
+**سطح:** Junior / Mid-Level / Senior / Expert  
+**مخاطب:** System Administrator / Linux Administrator / DevOps Engineer / SRE  
+**کاربرد:** آموزش، مصاحبه فنی، عملیات زیرساخت و Automation سازمانی
+
+---
+
+# فهرست مطالب
+
+1. معرفی Ansible
+2. معماری و نحوه عملکرد Ansible
+3. نصب و راه‌اندازی
+4. Inventory
+5. اتصال SSH و مدیریت دسترسی
+6. Ad-Hoc Commands
+7. آشنایی با YAML
+8. Playbook
+9. Tasks و Modules
+10. Variables و Facts
+11. Conditions و Loops
+12. Handlers و Tags
+13. Templates و Jinja2
+14. Roles و Collections
+15. Ansible Vault
+16. Ansible Galaxy
+17. مدیریت زیرساخت و سرویس‌ها
+18. Ansible در محیط سازمانی و CI/CD
+19. امنیت و Best Practices
+20. عیب‌یابی و بهینه‌سازی
+
+21. سؤالات تخصصی مصاحبه
+22. سناریوهای عملی و عیب‌یابی
+23. دستورات ضروری Ansible
+24. چک‌لیست ارزیابی مصاحبه
+
+---
+
+# فصل 1: معرفی Ansible
+
+## 1.1 Ansible چیست؟
+
+Ansible یک ابزار Open Source برای Automation و Configuration Management است.
+
+با استفاده از Ansible می‌توان عملیات زیر را به‌صورت خودکار انجام داد:
+
+- نصب و حذف نرم‌افزار
+- مدیریت کاربران و گروه‌ها
+- مدیریت سرویس‌های Linux
+- مدیریت فایل‌ها و Permissionها
+- مدیریت Configuration سرورها
+- اجرای دستورات روی تعداد زیادی سرور
+- Deployment نرم‌افزار
+- مدیریت زیرساخت
+- اجرای عملیات تکراری به‌صورت استاندارد
+
+## 1.2 چرا از Ansible استفاده می‌کنیم؟
+
+فرض کنید 100 سرور Ubuntu و Rocky Linux داریم.
+
+بدون Automation باید روی تک‌تک سرورها:
+
+1. متصل شویم.
+2. پکیج موردنظر را نصب کنیم.
+3. فایل Configuration را تغییر دهیم.
+4. سرویس را Restart کنیم.
+5. وضعیت سرویس را بررسی کنیم.
+
+با Ansible می‌توان این عملیات را با یک Playbook روی تمام سرورها اجرا کرد.
+
+## 1.3 مزایای Ansible
+
+- Agentless
+- استفاده از SSH
+- خوانایی بالای Playbookها
+- پشتیبانی از Idempotency
+- قابلیت اجرای Parallel
+- قابلیت توسعه با Modules
+- پشتیبانی از Linux و Windows
+- Integration با CI/CD
+
+## 1.4 تفاوت Ansible با ابزارهای مشابه
+
+| ابزار | کاربرد اصلی |
+|---|---|
+| Ansible | Configuration Management و Automation |
+| Puppet | Configuration Management |
+| Chef | Infrastructure Automation |
+| SaltStack | Remote Execution و Configuration Management |
+| Terraform | Infrastructure Provisioning |
+
+نکته مهم:
+
+Terraform عمدتاً برای ساخت و مدیریت منابع زیرساختی استفاده می‌شود؛ Ansible بیشتر برای Configuration و عملیات داخل سیستم‌ها کاربرد دارد.
+
+---
+
+# فصل 2: معماری و نحوه عملکرد Ansible
+
+## 2.1 اجزای اصلی
+
+Ansible شامل اجزای زیر است:
+
+- Control Node
+- Managed Nodes
+- Inventory
+- Modules
+- Plugins
+- Playbooks
+- Roles
+- Collections
+
+## 2.2 Control Node چیست؟
+
+سروری است که Ansible روی آن نصب شده و Playbookها از آن اجرا می‌شوند.
+
+## 2.3 Managed Node چیست؟
+
+سرورهایی هستند که Ansible آن‌ها را مدیریت می‌کند.
+
+برای Linux معمولاً نیازی به نصب Agent روی Managed Node نیست.
+
+## 2.4 نحوه اجرای یک Playbook
+
+1. کاربر Playbook را اجرا می‌کند.
+2. Ansible فایل Inventory را می‌خواند.
+3. سرورهای مقصد مشخص می‌شوند.
+4. ارتباط SSH برقرار می‌شود.
+5. Module موردنظر اجرا می‌شود.
+6. نتیجه اجرا به Control Node برمی‌گردد.
+
+## 2.5 معماری نمونه سازمانی
+
+```text
+                 Admin / DevOps Engineer
+                           |
+                           |
+                    Git Repository
+                           |
+                           |
+                     Ansible Control
+                           |
+             +-------------+-------------+
+             |             |             |
+           SSH           SSH           SSH
+             |             |             |
+         Server-01     Server-02     Server-03
+             |             |             |
+          Ubuntu        Rocky         Ubuntu
