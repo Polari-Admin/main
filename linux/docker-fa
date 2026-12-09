@@ -1,0 +1,1652 @@
+
+# راهنمای جامع مصاحبه Docker
+## از سطح مقدماتی تا Senior / Expert
+
+**مخاطب:** System Administrator، DevOps Engineer، Linux Administrator و SRE
+
+**هدف:** آمادگی برای مصاحبه فنی Docker در محیط‌های واقعی و سازمانی
+
+---
+
+# فهرست مطالب
+
+1. مفاهیم پایه و معماری Docker
+2. نصب و راه‌اندازی Docker در Linux
+3. مدیریت Docker Engine و Daemon
+4. Image، Layer و Registry
+5. Dockerfile و ساخت Image
+6. مدیریت چرخه عمر Container
+7. Docker Networking
+8. Docker Volume و Storage
+9. Docker Compose
+10. مدیریت منابع CPU و Memory
+11. Logging و Monitoring
+12. امنیت Docker و Hardening
+13. Docker در CI/CD
+14. Docker Troubleshooting
+15. Docker Swarm و Orchestration
+16. معماری و سناریوهای سازمانی
+17. سناریوهای عملی مصاحبه Senior/Expert
+
+---
+
+# فصل اول: مفاهیم پایه و معماری Docker
+
+## 1. Docker چیست؟
+
+Docker پلتفرمی برای ساخت، بسته‌بندی، توزیع و اجرای نرم‌افزارها در محیط‌های ایزوله‌ای به نام Container است.
+
+هدف اصلی Docker این است که برنامه همراه با وابستگی‌های موردنیاز خود در قالب یک Image بسته‌بندی شود تا در محیط‌های مختلف رفتار یکسانی داشته باشد.
+
+مشکلی که Docker حل می‌کند:
+
+فرض کنید یک برنامه روی سیستم توسعه‌دهنده بدون مشکل اجرا می‌شود، اما پس از انتقال به سرور Production اجرا نمی‌شود.
+
+دلایل احتمالی:
+
+- تفاوت نسخه Java یا Node.js
+- تفاوت کتابخانه‌ها
+- تفاوت نسخه سیستم‌عامل
+- تفاوت تنظیمات محیطی
+- نصب نبودن Dependencyها
+- تفاوت مسیر فایل‌ها
+
+Docker کمک می‌کند محیط اجرای برنامه تا حد زیادی قابل تکرار و یکسان باشد.
+
+### سؤال مصاحبه: Docker چه تفاوتی با Virtual Machine دارد؟
+
+**پاسخ:**
+
+ماشین مجازی از طریق Hypervisor اجرا می‌شود و معمولاً سیستم‌عامل Guest و Kernel مستقل خودش را دارد.
+
+اما Container از Kernel سیستم‌عامل میزبان استفاده می‌کند و فرایندهای آن با مکانیزم‌های Linux ایزوله می‌شوند.
+
+| ویژگی | Container | Virtual Machine |
+|---|---|---|
+| Kernel | مشترک با Host | مستقل |
+| زمان راه‌اندازی | معمولاً کوتاه | معمولاً بیشتر |
+| مصرف منابع | معمولاً کمتر | معمولاً بیشتر |
+| Isolation | سطح فرایند و سیستم‌عامل | سطح ماشین مجازی |
+| حمل‌پذیری | بالا | وابسته به Hypervisor و Image |
+| سیستم‌عامل مهمان | لازم نیست | معمولاً لازم است |
+
+نکته مهم مصاحبه:
+
+Container به دلیل اشتراک Kernel با Host دقیقاً همان مرز امنیتی VM را ندارد.
+
+---
+
+## 2. معماری Docker
+
+معماری Docker از چند جزء اصلی تشکیل شده است:
+
+### Docker Client
+
+ابزاری است که مدیر سیستم از طریق آن با Docker ارتباط برقرار می‌کند.
+
+مثال:
+
+```bash
+docker ps
+docker images
+docker run nginx
+```
+
+Client درخواست را از طریق Docker API به Docker Engine ارسال می‌کند.
+
+### Docker Daemon
+
+نام سرویس اصلی Docker در Linux معمولاً `dockerd` است.
+
+وظایف آن:
+
+- مدیریت Containerها
+- مدیریت Imageها
+- مدیریت Networkها
+- مدیریت Volumeها
+- مدیریت ارتباط با Registry
+- ارائه Docker API
+
+بررسی وضعیت:
+
+```bash
+systemctl status docker
+```
+
+مشاهده لاگ:
+
+```bash
+journalctl -u docker -f
+```
+
+### containerd
+
+containerd مسئول بخش مهمی از چرخه عمر Container است.
+
+وظایف:
+
+- مدیریت چرخه عمر Container
+- مدیریت Image transfer
+- مدیریت Snapshotها
+- ارتباط با Runtime
+
+### runc
+
+runc یک Runtime سطح پایین و مبتنی بر استاندارد OCI است که Container را ایجاد و اجرا می‌کند.
+
+### Docker Registry
+
+محلی برای ذخیره و توزیع Imageها است.
+
+نمونه‌ها:
+
+- Docker Hub
+- Harbor
+- JFrog Artifactory
+- GitLab Container Registry
+- Amazon ECR
+
+### سؤال مصاحبه: تفاوت dockerd، containerd و runc چیست؟
+
+**پاسخ:**
+
+- dockerd رابط مدیریتی و API سطح بالای Docker را فراهم می‌کند.
+- containerd چرخه عمر Container و مدیریت Image و Snapshot را انجام می‌دهد.
+- runc عملیات ایجاد و اجرای Container را مطابق مشخصات OCI انجام می‌دهد.
+
+این سه جزء در یک زنجیره کار می‌کنند و جایگزین یکدیگر نیستند.
+
+---
+
+## 3. Linux Namespace و cgroups
+
+### Namespace چیست؟
+
+Namespace باعث جداسازی دید فرایندها نسبت به منابع سیستم‌عامل می‌شود.
+
+انواع مهم:
+
+| Namespace | کاربرد |
+|---|---|
+| PID | جداسازی Process ID |
+| NET | جداسازی Network |
+| MNT | جداسازی Mount |
+| IPC | جداسازی Inter Process Communication |
+| UTS | جداسازی Hostname |
+| USER | جداسازی User ID |
+
+### cgroups چیست؟
+
+cgroups برای کنترل و اندازه‌گیری مصرف منابع استفاده می‌شود.
+
+منابع مهم:
+
+- CPU
+- Memory
+- Block I/O
+- Process Count
+
+### سؤال مصاحبه: تفاوت Namespace و cgroups چیست؟
+
+Namespace مشخص می‌کند Container چه چیزی را ببیند.
+
+cgroups مشخص می‌کند Container چه مقدار از منابع را مصرف کند.
+
+مثلاً Namespace باعث می‌شود فرایندهای Container فقط Processهای قابل مشاهده خودش را ببیند؛ اما cgroups مصرف CPU و Memory آن را محدود می‌کند.
+
+---
+
+# فصل دوم: نصب و راه‌اندازی Docker در Linux
+
+## 1. بررسی وضعیت Docker
+
+```bash
+systemctl status docker
+systemctl status containerd
+docker version
+docker info
+```
+
+بررسی نسخه Client و Server:
+
+```bash
+docker version
+```
+
+بررسی اطلاعات Engine:
+
+```bash
+docker info
+```
+
+## 2. دستورات مدیریت سرویس
+
+```bash
+systemctl start docker
+systemctl stop docker
+systemctl restart docker
+systemctl enable docker
+systemctl disable docker
+```
+
+فعال‌سازی هم‌زمان با Boot:
+
+```bash
+systemctl enable --now docker
+```
+
+## 3. مشاهده لاگ Docker
+
+```bash
+journalctl -u docker
+```
+
+آخرین 100 خط:
+
+```bash
+journalctl -u docker -n 100
+```
+
+مشاهده زنده:
+
+```bash
+journalctl -u docker -f
+```
+
+مشاهده لاگ از زمان مشخص:
+
+```bash
+journalctl -u docker --since "1 hour ago"
+```
+
+## 4. Docker Daemon Configuration
+
+فایل تنظیمات معمولاً:
+
+```bash
+/etc/docker/daemon.json
+```
+
+نمونه تنظیمات:
+
+```json
+{
+  "log-driver": "local",
+  "live-restore": true,
+  "default-address-pools": [
+    {
+      "base": "172.30.0.0/16",
+      "size": 24
+    }
+  ]
+}
+```
+
+اعتبارسنجی:
+
+```bash
+python3 -m json.tool /etc/docker/daemon.json
+```
+
+اعمال تنظیمات:
+
+```bash
+systemctl restart docker
+```
+
+بررسی نتیجه:
+
+```bash
+docker info
+```
+
+نکته عملیاتی:
+
+قبل از Restart کردن Docker در Production، تأثیر آن روی Containerها و سرویس‌های وابسته بررسی شود.
+
+## 5. مسیر ذخیره‌سازی Docker
+
+مسیر سنتی پیش‌فرض:
+
+```bash
+/var/lib/docker
+```
+
+مشاهده مسیر:
+
+```bash
+docker info | grep "Docker Root Dir"
+```
+
+برای بررسی مصرف فضا:
+
+```bash
+du -sh /var/lib/docker
+df -h
+df -i
+```
+
+نکته:
+
+در نصب‌های جدید ممکن است بخشی از داده‌های Image و Runtime در مسیرهای مربوط به containerd نیز نگهداری شود؛ بنابراین نباید صرفاً بر اساس مسیر پیش‌فرض تصمیم به پاک‌سازی گرفت.
+
+---
+
+# فصل سوم: مدیریت Image
+
+## 1. Image چیست؟
+
+Docker Image یک قالب فقط‌خواندنی و لایه‌ای است که برای ساخت Container استفاده می‌شود.
+
+Image می‌تواند شامل موارد زیر باشد:
+
+- فایل‌های سیستم‌عامل
+- Runtime
+- کتابخانه‌ها
+- فایل‌های برنامه
+- تنظیمات اولیه
+- دستور اجرای برنامه
+
+## 2. دستورات مهم Image
+
+مشاهده Imageها:
+
+```bash
+docker images
+```
+
+دانلود Image:
+
+```bash
+docker pull nginx:1.27
+```
+
+مشاهده اطلاعات Image:
+
+```bash
+docker image inspect nginx:1.27
+```
+
+مشاهده تاریخچه Layerها:
+
+```bash
+docker history nginx:1.27
+```
+
+Tag کردن Image:
+
+```bash
+docker tag nginx:1.27 \
+  registry.example.com/team/nginx:1.27
+```
+
+Push:
+
+```bash
+docker push registry.example.com/team/nginx:1.27
+```
+
+حذف Image:
+
+```bash
+docker rmi nginx:1.27
+```
+
+## 3. تفاوت Tag و Digest
+
+Tag یک نام قابل تغییر است.
+
+مثال:
+
+```text
+nginx:1.27
+```
+
+ممکن است در آینده به Image دیگری اشاره کند.
+
+Digest شناسه‌ای مبتنی بر محتوای Image است.
+
+مثال:
+
+```text
+nginx@sha256:...
+```
+
+برای Production بهتر است Image با Digest مشخص شود تا دقیقاً همان Artifact تست‌شده در محیط بعدی نیز اجرا شود.
+
+## 4. Docker Registry
+
+Registry محل نگهداری Imageها است.
+
+ورود به Registry:
+
+```bash
+docker login registry.example.com
+```
+
+دانلود:
+
+```bash
+docker pull registry.example.com/team/app:1.0
+```
+
+ارسال:
+
+```bash
+docker push registry.example.com/team/app:1.0
+```
+
+در محیط سازمانی باید موارد زیر رعایت شود:
+
+- TLS معتبر
+- احراز هویت
+- RBAC
+- محدودیت شبکه
+- اسکن آسیب‌پذیری
+- ثبت رویدادها
+- سیاست Retention
+- Backup و Restore
+
+---
+
+# فصل چهارم: Dockerfile
+
+## 1. Dockerfile چیست؟
+
+Dockerfile فایلی متنی است که مراحل ساخت Docker Image را تعریف می‌کند.
+
+نمونه:
+
+```dockerfile
+FROM nginx:1.27
+
+COPY index.html /usr/share/nginx/html/
+
+EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]
+```
+
+ساخت Image:
+
+```bash
+docker build -t my-nginx:1.0 .
+```
+
+اجرا:
+
+```bash
+docker run -d -p 8080:80 my-nginx:1.0
+```
+
+## 2. دستورات مهم Dockerfile
+
+| دستور | کاربرد |
+|---|---|
+| FROM | تعیین Image پایه |
+| RUN | اجرای دستور هنگام Build |
+| COPY | کپی فایل |
+| ADD | کپی و قابلیت‌های اضافی |
+| WORKDIR | تعیین مسیر کاری |
+| ENV | تعریف Environment Variable |
+| ARG | متغیر زمان Build |
+| EXPOSE | اعلام پورت مورد انتظار |
+| USER | تعیین کاربر اجرا |
+| ENTRYPOINT | تعیین برنامه اصلی |
+| CMD | فرمان یا آرگومان پیش‌فرض |
+| HEALTHCHECK | بررسی سلامت Container |
+
+## 3. تفاوت CMD و ENTRYPOINT
+
+CMD فرمان یا آرگومان پیش‌فرض Container را تعیین می‌کند.
+
+ENTRYPOINT برنامه اصلی Container را مشخص می‌کند.
+
+مثال:
+
+```dockerfile
+FROM alpine:3.20
+
+ENTRYPOINT ["ping"]
+
+CMD ["127.0.0.1"]
+```
+
+اجرا:
+
+```bash
+docker run my-ping
+```
+
+فرمان نهایی:
+
+```bash
+ping 127.0.0.1
+```
+
+اگر آرگومان دیگری بدهیم:
+
+```bash
+docker run my-ping 8.8.8.8
+```
+
+فرمان نهایی:
+
+```bash
+ping 8.8.8.8
+```
+
+در حالت کلی استفاده از فرم JSON یا Exec برای مدیریت بهتر Signalها مناسب‌تر است.
+
+## 4. تفاوت ARG و ENV
+
+ARG در زمان Build قابل استفاده است.
+
+ENV در Image ثبت می‌شود و در زمان اجرای Container نیز قابل دسترسی است.
+
+نکته امنیتی:
+
+هیچ‌کدام را نباید محل امن نگهداری Password یا Token در نظر گرفت.
+
+## 5. Multi-stage Build
+
+هدف Multi-stage:
+
+- کاهش حجم Image نهایی
+- حذف ابزارهای Build از Runtime
+- کاهش سطح حمله
+- جداسازی Build و Runtime
+
+مثال:
+
+```dockerfile
+FROM node:22-bookworm-slim AS build
+
+WORKDIR /app
+
+COPY package*.json ./
+
+RUN npm ci
+
+COPY . .
+
+RUN npm run build
+
+
+FROM node:22-bookworm-slim AS runtime
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+COPY --from=build /app/package*.json ./
+
+RUN npm ci --omit=dev
+
+COPY --from=build /app/dist ./dist
+
+USER node
+
+EXPOSE 3000
+
+CMD ["node", "dist/server.js"]
+```
+
+ساخت:
+
+```bash
+docker build -t application:1.0 .
+```
+
+## 6. .dockerignore
+
+این فایل مشخص می‌کند چه فایل‌هایی وارد Build Context نشوند.
+
+مثال:
+
+```text
+.git
+node_modules
+.env
+*.log
+tmp
+coverage
+```
+
+عدم استفاده از `.dockerignore` ممکن است باعث افزایش حجم Build Context و ورود ناخواسته فایل‌های حساس به فرآیند Build شود.
+
+---
+
+# فصل پنجم: مدیریت Container
+
+## 1. Container چیست؟
+
+Container نمونه اجرایی یک Docker Image است.
+
+مشاهده Containerهای فعال:
+
+```bash
+docker ps
+```
+
+مشاهده همه Containerها:
+
+```bash
+docker ps -a
+```
+
+اجرای Container:
+
+```bash
+docker run -d nginx:1.27
+```
+
+اجرای Container با نام:
+
+```bash
+docker run -d --name web nginx:1.27
+```
+
+توقف:
+
+```bash
+docker stop web
+```
+
+شروع مجدد:
+
+```bash
+docker start web
+```
+
+Restart:
+
+```bash
+docker restart web
+```
+
+حذف:
+
+```bash
+docker rm web
+```
+
+## 2. مشاهده Log
+
+```bash
+docker logs web
+```
+
+آخرین 100 خط:
+
+```bash
+docker logs --tail 100 web
+```
+
+مشاهده زنده:
+
+```bash
+docker logs -f web
+```
+
+## 3. ورود به Container
+
+```bash
+docker exec -it web bash
+```
+
+اگر Bash وجود نداشت:
+
+```bash
+docker exec -it web sh
+```
+
+## 4. بررسی مشخصات Container
+
+```bash
+docker inspect web
+```
+
+مشاهده IP:
+
+```bash
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' web
+```
+
+مشاهده Exit Code:
+
+```bash
+docker inspect -f '{{.State.ExitCode}}' web
+```
+
+## 5. Restart Policy
+
+انواع Restart Policy:
+
+- no
+- on-failure
+- always
+- unless-stopped
+
+مثال:
+
+```bash
+docker run -d \
+  --restart unless-stopped \
+  --name web \
+  nginx:1.27
+```
+
+نکته:
+
+Restart Policy جایگزین Health Check یا Orchestrator نیست.
+
+---
+
+# فصل ششم: Docker Networking
+
+## 1. انواع Network Driver
+
+| Driver | کاربرد |
+|---|---|
+| bridge | ارتباط Containerها روی یک Host |
+| host | اشتراک Network Namespace میزبان |
+| none | بدون شبکه |
+| overlay | شبکه چندمیزبانه در Swarm |
+| macvlan | دریافت هویت Layer 2 مستقل |
+
+## 2. مشاهده Network
+
+```bash
+docker network ls
+```
+
+بررسی جزئیات:
+
+```bash
+docker network inspect bridge
+```
+
+ساخت Network:
+
+```bash
+docker network create app-network
+```
+
+اتصال Container:
+
+```bash
+docker network connect app-network web
+```
+
+حذف Network:
+
+```bash
+docker network rm app-network
+```
+
+## 3. تفاوت Bridge پیش‌فرض و User-defined Bridge
+
+User-defined bridge امکانات زیر را فراهم می‌کند:
+
+- جداسازی بهتر شبکه‌ها
+- DNS داخلی
+- ارتباط با نام Container
+- مدیریت بهتر ارتباط سرویس‌ها
+
+برای محیط عملیاتی معمولاً User-defined Network انتخاب مناسب‌تری است.
+
+## 4. Port Mapping
+
+```bash
+docker run -d \
+  --name web \
+  -p 8080:80 \
+  nginx:1.27
+```
+
+در این مثال:
+
+- پورت 8080 روی Host
+- پورت 80 داخل Container
+
+نگاشت می‌شود.
+
+اگر بخواهیم فقط روی Loopback میزبان قابل دسترسی باشد:
+
+```bash
+docker run -d \
+  -p 127.0.0.1:8080:80 \
+  nginx:1.27
+```
+
+## 5. سناریوی ارتباط دو Container
+
+ساخت Network:
+
+```bash
+docker network create backend
+```
+
+اجرای Database:
+
+```bash
+docker run -d \
+  --name db \
+  --network backend \
+  postgres:16
+```
+
+اجرای Container آزمایشی:
+
+```bash
+docker run --rm \
+  --network backend \
+  busybox \
+  nslookup db
+```
+
+در User-defined Network می‌توان از نام سرویس یا Container استفاده کرد.
+
+---
+
+# فصل هفتم: Docker Volume و Storage
+
+## 1. Volume چیست؟
+
+Volume برای نگهداری داده خارج از چرخه عمر Container استفاده می‌شود.
+
+ساخت Volume:
+
+```bash
+docker volume create app-data
+```
+
+مشاهده:
+
+```bash
+docker volume ls
+```
+
+بررسی جزئیات:
+
+```bash
+docker volume inspect app-data
+```
+
+حذف:
+
+```bash
+docker volume rm app-data
+```
+
+## 2. اجرای Container با Volume
+
+```bash
+docker run -d \
+  --name database \
+  -v app-data:/var/lib/postgresql/data \
+  postgres:16
+```
+
+## 3. تفاوت Volume و Bind Mount
+
+Volume توسط Docker مدیریت می‌شود.
+
+Bind Mount مسیر مشخصی از Host را به Container متصل می‌کند.
+
+مثال Bind Mount:
+
+```bash
+docker run -d \
+  -v /opt/app/config:/app/config:ro \
+  nginx:1.27
+```
+
+گزینه `ro` باعث Read-only شدن Mount می‌شود.
+
+## 4. Backup از Volume
+
+برای داده‌های فایل‌محور می‌توان از Container کمکی استفاده کرد:
+
+```bash
+docker run --rm \
+  -v app-data:/data:ro \
+  -v "$PWD":/backup \
+  alpine \
+  tar czf /backup/app-data.tar.gz -C /data .
+```
+
+نکته مهم:
+
+برای Database در حال اجرا، کپی خام فایل‌های دیتابیس الزاماً Backup سازگار ایجاد نمی‌کند. باید از روش Backup معتبر همان Database استفاده شود.
+
+---
+
+# فصل هشتم: Docker Compose
+
+## 1. Docker Compose چیست؟
+
+Compose برای تعریف و مدیریت چند سرویس مرتبط با یک فایل YAML استفاده می‌شود.
+
+موارد قابل تعریف:
+
+- Service
+- Network
+- Volume
+- Environment
+- Port
+- Health Check
+- Dependency
+
+## 2. دستورات مهم
+
+اعتبارسنجی:
+
+```bash
+docker compose config
+```
+
+راه‌اندازی:
+
+```bash
+docker compose up -d
+```
+
+مشاهده وضعیت:
+
+```bash
+docker compose ps
+```
+
+مشاهده Log:
+
+```bash
+docker compose logs -f
+```
+
+توقف:
+
+```bash
+docker compose stop
+```
+
+حذف Container و Networkهای پروژه:
+
+```bash
+docker compose down
+```
+
+هشدار:
+
+```bash
+docker compose down -v
+```
+
+می‌تواند Volumeها را نیز حذف کند؛ در Production بدون بررسی اجرا نشود.
+
+## 3. نمونه Compose برنامه و Database
+
+```yaml
+services:
+
+  app:
+    image: registry.example.com/team/app:1.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      DB_HOST: db
+      DB_NAME: appdb
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U appuser -d appdb
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend
+
+networks:
+  backend:
+
+volumes:
+  pgdata:
+```
+
+در این نمونه Database روی پورت Host منتشر نشده است.
+
+برای Production، Secret باید از Secret Manager یا سازوکار امن runtime تأمین شود و فایل `.env` نباید وارد Git شود.
+
+## 4. تفاوت depends_on و Health Check
+
+depends_on ساده فقط ترتیب شروع سرویس‌ها را مدیریت می‌کند.
+
+Health Check وضعیت آماده‌بودن سرویس را بررسی می‌کند.
+
+حتی با Health Check، برنامه باید قابلیت Retry و Reconnect داشته باشد.
+
+---
+
+# فصل نهم: Resource Management
+
+## 1. محدودیت Memory
+
+```bash
+docker run -d \
+  --memory 512m \
+  nginx:1.27
+```
+
+## 2. محدودیت CPU
+
+```bash
+docker run -d \
+  --cpus 1.5 \
+  nginx:1.27
+```
+
+## 3. محدودیت تعداد Process
+
+```bash
+docker run -d \
+  --pids-limit 100 \
+  nginx:1.27
+```
+
+## 4. مشاهده مصرف منابع
+
+```bash
+docker stats
+```
+
+مشاهده یک Container:
+
+```bash
+docker stats web
+```
+
+## 5. OOMKilled چیست؟
+
+زمانی اتفاق می‌افتد که فرایند به دلیل فشار حافظه یا عبور از محدودیت Memory توسط OOM Killer متوقف شود.
+
+بررسی:
+
+```bash
+docker inspect web
+```
+
+بررسی Kernel Log:
+
+```bash
+journalctl -k
+```
+
+در این سناریو باید موارد زیر بررسی شوند:
+
+- Memory Limit
+- مصرف واقعی حافظه
+- تعداد Workerها
+- Memory Leak
+- Cache
+- فشار حافظه Host
+
+صرفاً افزایش Memory Limit همیشه راه‌حل درست نیست.
+
+---
+
+# فصل دهم: Logging و Monitoring
+
+## 1. مشاهده Log
+
+```bash
+docker logs web
+```
+
+## 2. Logging Driver
+
+Driverهای متداول:
+
+- json-file
+- local
+- journald
+- syslog
+- Fluentd
+
+نمونه تنظیمات:
+
+```json
+{
+  "log-driver": "local",
+  "log-opts": {
+    "max-size": "20m",
+    "max-file": "5"
+  }
+}
+```
+
+## 3. Monitoring
+
+دستورهای پایه:
+
+```bash
+docker stats
+docker events
+docker system df
+```
+
+در محیط سازمانی می‌توان از ابزارهای جمع‌آوری Metrics و Logging متناسب با معماری استفاده کرد.
+
+موارد مهم برای پایش:
+
+- CPU
+- Memory
+- Disk I/O
+- Network
+- Container Restart Count
+- Health Status
+- Filesystem Usage
+- Docker Daemon Availability
+
+---
+
+# فصل یازدهم: Docker Security
+
+## 1. مهم‌ترین ریسک‌های امنیتی
+
+- دسترسی غیرمجاز به Docker Socket
+- اجرای Container با Privileged Mode
+- اجرای برنامه با Root
+- Capabilityهای اضافی
+- Mount کردن مسیرهای حساس Host
+- Image آسیب‌پذیر
+- قراردادن Secret در Image
+- دسترسی غیرمجاز به Registry
+
+## 2. اجرای Container با کاربر غیر Root
+
+در Dockerfile:
+
+```dockerfile
+USER 10001
+```
+
+## 3. حذف Capabilityهای غیرضروری
+
+```bash
+docker run -d \
+  --cap-drop ALL \
+  nginx:1.27
+```
+
+## 4. Read-only Filesystem
+
+```bash
+docker run -d \
+  --read-only \
+  nginx:1.27
+```
+
+ممکن است برنامه برای مسیرهای موقت به tmpfs نیاز داشته باشد.
+
+## 5. No New Privileges
+
+```bash
+docker run -d \
+  --security-opt no-new-privileges:true \
+  nginx:1.27
+```
+
+## 6. Docker Socket چرا خطرناک است؟
+
+مسیر متداول:
+
+```bash
+/var/run/docker.sock
+```
+
+هر کاربری که دسترسی قدرتمند به Docker Socket داشته باشد، ممکن است بتواند Container دارای دسترسی بالا بسازد و فایل‌سیستم Host را Mount کند.
+
+بنابراین دسترسی به Docker Socket را باید تقریباً هم‌سطح دسترسی Root در نظر گرفت.
+
+---
+
+# فصل دوازدهم: Docker در CI/CD
+
+## 1. چرخه Build و Push
+
+```bash
+docker build \
+  -t registry.example.com/team/app:1.0 .
+
+docker login registry.example.com
+
+docker push registry.example.com/team/app:1.0
+```
+
+## 2. چرا Build Once و Promote Many مهم است؟
+
+در معماری سازمانی، Image باید یک بار ساخته شود.
+
+سپس همان Image با Digest مشخص در محیط‌های مختلف استفاده شود:
+
+```text
+Build
+  |
+  v
+Registry
+  |
+  v
+UAT
+  |
+  v
+Approval
+  |
+  v
+Production
+```
+
+نباید برای UAT و Production دو Image متفاوت از یک Source ساخته شود، مگر اینکه تفاوت Artifact عمداً طراحی شده باشد.
+
+## 3. Docker-in-Docker
+
+در این روش یک Docker Daemon جداگانه داخل سرویس CI اجرا می‌شود.
+
+مزایا:
+
+- جداسازی بهتر از Docker Socket میزبان
+- امکان اجرای Build مستقل
+
+محدودیت‌ها:
+
+- نیاز احتمالی به Privileged Runner
+- تنظیم TLS
+- مصرف منابع بیشتر
+
+## 4. Docker Socket Binding
+
+در این روش Socket میزبان به Job متصل می‌شود.
+
+ریسک:
+
+Job می‌تواند به Docker Daemon میزبان دسترسی پیدا کند و احتمالاً کنترل Host را به دست آورد.
+
+برای Runnerهای غیرقابل‌اعتماد، این معماری بسیار پرریسک است.
+
+---
+
+# فصل سیزدهم: Troubleshooting
+
+## سناریو 1: Container بالا نمی‌آید
+
+دستورات:
+
+```bash
+docker ps -a
+docker logs <container>
+docker inspect <container>
+```
+
+موارد بررسی:
+
+1. Exit Code
+2. CMD و ENTRYPOINT
+3. Environment Variable
+4. Permission
+5. Volume Mount
+6. Dependency
+7. Network
+8. Image Version
+
+## سناریو 2: Container در Restart Loop است
+
+```bash
+docker ps -a
+docker logs --tail 200 <container>
+docker inspect <container>
+```
+
+علت‌های متداول:
+
+- خطای برنامه
+- نبودن فایل Config
+- اتصال ناموفق به Database
+- Permission اشتباه
+- Environment Variable ناقص
+- فرمان Startup اشتباه
+
+## سناریو 3: فضای دیسک پر شده است
+
+```bash
+df -h
+df -i
+docker system df -v
+docker ps -a --size
+```
+
+بررسی Logها:
+
+```bash
+du -sh /var/lib/docker/containers/*
+```
+
+پاک‌سازی باید پس از شناسایی دقیق منابع بلااستفاده انجام شود.
+
+هشدار:
+
+```bash
+docker system prune -a --volumes
+```
+
+می‌تواند داده‌های مهم را حذف کند و نباید کورکورانه اجرا شود.
+
+## سناریو 4: Container به Internet دسترسی ندارد
+
+```bash
+docker exec <container> cat /etc/resolv.conf
+docker network inspect bridge
+ip route
+iptables -t nat -S
+```
+
+موارد بررسی:
+
+- DNS
+- Gateway
+- IP Forwarding
+- Firewall
+- NAT
+- Proxy
+- MTU
+
+## سناریو 5: خطای x509 هنگام Pull
+
+موارد بررسی:
+
+- Certificate Expiration
+- SAN
+- Certificate Chain
+- CA Trust
+- System Time
+- DNS
+- TLS Inspection
+
+از غیرفعال‌کردن TLS Verification به‌عنوان راه‌حل دائمی استفاده نکنید.
+
+---
+
+# فصل چهاردهم: Docker Swarm و Orchestration
+
+## 1. Orchestration چیست؟
+
+Orchestration به مدیریت خودکار سرویس‌ها و Containerها در مقیاس چند Host گفته می‌شود.
+
+قابلیت‌های مهم:
+
+- Scheduling
+- Service Discovery
+- Load Balancing
+- Health Monitoring
+- Self-healing
+- Rolling Update
+- Scaling
+
+## 2. Docker Swarm چیست؟
+
+Swarm قابلیت Orchestration در اکوسیستم Docker است.
+
+اجزای اصلی:
+
+- Manager Node
+- Worker Node
+- Service
+- Task
+- Overlay Network
+
+## 3. تفاوت Docker Compose و Docker Swarm
+
+Compose معمولاً برای مدیریت سرویس‌های چندکانتینری روی یک Host مناسب است.
+
+Swarm برای مدیریت سرویس‌ها روی چند Node طراحی شده است.
+
+## 4. تفاوت Docker Swarm و Kubernetes
+
+Kubernetes امکانات گسترده‌تری در حوزه‌های Scheduling، Self-healing، Service Discovery، Policy و توسعه‌پذیری دارد.
+
+در مقابل پیچیدگی عملیاتی آن بیشتر است.
+
+انتخاب باید بر اساس نیاز واقعی سازمان، مهارت تیم و الزامات عملیاتی باشد.
+
+---
+
+# فصل پانزدهم: سناریوهای مصاحبه Senior / Expert
+
+## سناریو 1: بعد از Deploy، Container وارد Restart Loop شده است.
+
+### مسیر حل
+
+ابتدا وضعیت:
+
+```bash
+docker ps -a
+```
+
+بررسی Log:
+
+```bash
+docker logs --tail 200 <container>
+```
+
+بررسی State:
+
+```bash
+docker inspect <container>
+```
+
+سپس:
+
+1. بررسی Exit Code
+2. بررسی آخرین تغییرات برنامه
+3. بررسی Environment Variableها
+4. بررسی Permissionها
+5. بررسی Volumeها
+6. بررسی Dependencyها
+7. مقایسه با نسخه قبلی
+
+اگر نسخه جدید مشکل دارد، با توجه به وضعیت Database و سازگاری Migration، Rollback انجام می‌شود.
+
+## سناریو 2: فضای دیسک Docker پر شده است.
+
+ابتدا:
+
+```bash
+df -h
+df -i
+docker system df -v
+```
+
+سپس:
+
+```bash
+docker ps -a --size
+docker image ls
+docker volume ls
+```
+
+باید مشخص شود مشکل مربوط به کدام مورد است:
+
+- Container Log
+- Image
+- Build Cache
+- Volume
+- فایل‌های موقت
+
+پاک‌سازی Volumeهای دیتابیس بدون بررسی ممنوع است.
+
+## سناریو 3: برنامه داخل Container به Database روی Host وصل نمی‌شود.
+
+نکته مهم:
+
+`localhost` داخل Container به خود Container اشاره دارد، نه Host.
+
+باید موارد زیر بررسی شوند:
+
+- Network Mode
+- Host Address
+- Route
+- Firewall
+- Database Bind Address
+- DNS
+
+راهکار باید با توجه به Linux، Windows و معماری شبکه انتخاب شود.
+
+## سناریو 4: Pull Image با خطای x509 شکست می‌خورد.
+
+مراحل:
+
+1. بررسی Certificate
+2. بررسی تاریخ سیستم
+3. بررسی SAN
+4. بررسی Chain
+5. بررسی CA مورداعتماد Docker
+6. بررسی DNS
+7. بررسی Proxy و TLS Inspection
+
+CA سازمانی باید در محل مورد پشتیبانی Docker برای Registry نصب شود.
+
+## سناریو 5: بعد از Restart سرور بعضی Containerها بالا نمی‌آیند.
+
+بررسی:
+
+```bash
+systemctl status docker
+systemctl status containerd
+docker ps -a
+```
+
+سپس:
+
+- Restart Policy
+- Mountهای وابسته
+- ترتیب Startup سرویس‌های Host
+- شبکه
+- خطاهای Daemon
+- آماده‌بودن Database و سایر Dependencyها
+
+باید بررسی شود.
+
+## سناریو 6: Image دارای آسیب‌پذیری بحرانی است.
+
+اقدامات:
+
+1. شناسایی Digest دقیق
+2. شناسایی Package آسیب‌پذیر
+3. بررسی میزان Exposure
+4. ساخت Image اصلاح‌شده
+5. اسکن مجدد
+6. تست
+7. امضای Artifact
+8. انتشار کنترل‌شده
+
+## سناریو 7: مصرف CPU Container بالا است.
+
+```bash
+docker stats
+```
+
+بررسی موارد:
+
+- CPU Throttling
+- تعداد Workerها
+- Memory Pressure
+- I/O Wait
+- Network Latency
+- رفتار برنامه
+- محدودیت CPU
+
+صرف افزایش CPU Limit لزوماً مشکل را حل نمی‌کند.
+
+## سناریو 8: اطلاعات Database بعد از حذف Container از بین رفته است.
+
+ابتدا عملیات مخرب بیشتری انجام نمی‌دهیم.
+
+سپس:
+
+```bash
+docker inspect <container>
+```
+
+Mountها و مسیر ذخیره‌سازی را بررسی می‌کنیم.
+
+اگر داده فقط در Writable Layer بوده باشد، حذف Container باعث از بین رفتن آن می‌شود.
+
+بازیابی باید از Backup یا Snapshot معتبر انجام شود.
+
+## سناریو 9: CI Runner با Docker Socket به Host دسترسی دارد.
+
+اقدامات:
+
+1. ایزوله کردن Runner
+2. بررسی تغییرات Host
+3. حفظ شواهد
+4. تعویض Credentialهای در معرض خطر
+5. بازسازی Runner
+6. حذف دسترسی غیرضروری Socket
+7. استفاده از Builder ایزوله و کنترل‌شده
+
+## سناریو 10: یک سرویس سازمانی به HA نیاز دارد.
+
+Docker روی یک Host به‌تنهایی HA ایجاد نمی‌کند.
+
+معماری مناسب باید شامل موارد زیر باشد:
+
+- چند Replica
+- چند Host مستقل
+- Load Balancer
+- Health Check
+- Storage مناسب
+- Database HA
+- Rolling Deployment
+- Rollback
+- Monitoring
+- Backup و Disaster Recovery
+
+اگر نیاز به Scheduling چندمیزبانه و Self-healing وجود داشته باشد، باید Orchestrator مناسب ارزیابی شود.
+
+---
+
+# چک‌لیست نهایی آمادگی مصاحبه
+
+- [ ] معماری Docker و اجزای dockerd، containerd و runc را توضیح می‌دهم.
+- [ ] Namespace و cgroups را می‌شناسم.
+- [ ] Docker Engine را نصب و عیب‌یابی می‌کنم.
+- [ ] Dockerfile چندمرحله‌ای می‌نویسم.
+- [ ] Image و Registry را مدیریت می‌کنم.
+- [ ] Network و Volume را طراحی می‌کنم.
+- [ ] Docker Compose را در محیط عملیاتی مدیریت می‌کنم.
+- [ ] CPU و Memory را محدود و پایش می‌کنم.
+- [ ] Logging و Monitoring را پیاده‌سازی می‌کنم.
+- [ ] Docker را Hardening می‌کنم.
+- [ ] Docker را در CI/CD به کار می‌گیرم.
+- [ ] سناریوهای Disk Full، OOM، Restart Loop و TLS را حل می‌کنم.
+- [ ] محدودیت‌های Docker در HA و Orchestration را می‌شناسم.
+
+---
+
+**پایان نسخه فارسی**
