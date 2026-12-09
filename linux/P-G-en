@@ -1,0 +1,2262 @@
+
+# Prometheus and Grafana – Complete Interview Guide
+## English Edition | System Administrator, DevOps, SRE
+
+This document provides a comprehensive interview preparation guide covering Prometheus and Grafana, from fundamentals to advanced production operations.
+
+It focuses on:
+
+- Installation and configuration
+- Linux service administration
+- Metrics and PromQL
+- Exporters and service discovery
+- Alerting and Alertmanager
+- Grafana dashboards and provisioning
+- Security and hardening
+- Backup and disaster recovery
+- Kubernetes monitoring
+- Enterprise architecture
+- High availability and scalability
+- Production troubleshooting
+- Senior and expert-level scenarios
+
+---
+
+# Table of Contents
+
+1. Monitoring and Observability Fundamentals
+2. Prometheus Architecture
+3. Prometheus Installation
+4. Prometheus Configuration and Administration
+5. Metrics, Labels and Cardinality
+6. Exporters and Service Discovery
+7. PromQL
+8. Recording and Alerting Rules
+9. Alertmanager
+10. Prometheus TSDB and Storage
+11. Grafana Installation and Administration
+12. Dashboards and Panels
+13. Data Sources and Variables
+14. Grafana Provisioning
+15. Security and Hardening
+16. Backup and Restore
+17. Linux and Docker Monitoring
+18. Enterprise Middleware Monitoring
+19. Kubernetes Monitoring
+20. High Availability and Scalability
+21. Troubleshooting Scenarios
+22. Senior and Expert Interview Scenarios
+23. Production Readiness Checklist
+
+---
+
+# 1. Monitoring and Observability Fundamentals
+
+## Q1: What is Monitoring?
+
+**Answer:**
+
+Monitoring is the process of collecting, storing, analyzing, and visualizing information about the health and performance of infrastructure, applications, and services.
+
+Typical monitoring metrics include:
+
+- CPU utilization
+- Memory usage
+- Disk utilization
+- Disk I/O
+- Network traffic
+- Service availability
+- Request rate
+- Error rate
+- Response latency
+- Database health
+- Message queue status
+- Kubernetes resource status
+
+The primary objective is not simply to display charts. Monitoring should help operators detect problems before they become major incidents.
+
+## Q2: What is the difference between Monitoring and Observability?
+
+**Answer:**
+
+Monitoring evaluates system behavior using predefined metrics, thresholds, and alerts.
+
+Observability is the ability to understand the internal state of a system by examining its external outputs.
+
+The three main observability signals are:
+
+1. Metrics
+2. Logs
+3. Traces
+
+For example, when an application becomes slow:
+
+- Metrics can reveal increased CPU utilization or request latency.
+- Logs can identify application errors.
+- Traces can identify which service or dependency introduced the delay.
+
+## Q3: What is the difference between Metrics and Logs?
+
+**Answer:**
+
+Metrics are numerical measurements collected over time.
+
+Examples:
+
+- CPU usage
+- Memory consumption
+- HTTP request count
+- Request duration
+
+Logs are timestamped records of events.
+
+Example:
+
+```text
+2026-12-09 10:15:00 ERROR Database connection timeout
+```
+
+Metrics are useful for trend analysis and alerting. Logs provide detailed information for incident investigation.
+
+## Q4: What are the four Golden Signals?
+
+**Answer:**
+
+The four Golden Signals used in SRE are:
+
+| Signal | Description |
+|---|---|
+| Latency | Time required to process a request |
+| Traffic | Amount of demand on the system |
+| Errors | Rate of failed requests |
+| Saturation | How close a resource is to its capacity |
+
+Availability and reliability are also important service-level indicators.
+
+---
+
+# 2. Prometheus Architecture
+
+## Q1: What is Prometheus?
+
+**Answer:**
+
+Prometheus is an open-source monitoring and alerting system designed primarily for collecting and storing time-series metrics.
+
+Its main capabilities include:
+
+- Metric collection
+- Time-series storage
+- PromQL querying
+- Alerting rules
+- Service discovery
+- Remote Write
+- Federation
+- Integration with exporters
+
+## Q2: What are the main components of Prometheus architecture?
+
+**Answer:**
+
+### Prometheus Server
+
+Responsible for:
+
+- Scraping targets
+- Storing time-series data
+- Executing PromQL queries
+- Evaluating recording rules
+- Evaluating alerting rules
+
+### Exporters
+
+Exporters expose metrics from systems and applications in Prometheus format.
+
+Examples:
+
+- Node Exporter
+- Blackbox Exporter
+- Redis Exporter
+- PostgreSQL Exporter
+- Windows Exporter
+
+### Alertmanager
+
+Responsible for:
+
+- Alert routing
+- Grouping
+- Deduplication
+- Inhibition
+- Silencing
+- Notifications
+
+### Pushgateway
+
+Provides a mechanism for short-lived batch jobs to expose metrics to Prometheus.
+
+It is not a general replacement for Prometheus pull-based collection.
+
+### Grafana
+
+Provides dashboards and visualization. It is not a core component of the Prometheus server.
+
+## Q3: How does the Prometheus pull model work?
+
+**Answer:**
+
+Prometheus periodically sends HTTP requests to configured targets and retrieves their metrics.
+
+A typical exporter endpoint is:
+
+```text
+http://server-ip:9100/metrics
+```
+
+Prometheus collects the response and stores the samples in its local time-series database.
+
+This is different from systems where agents continuously push all metrics to a central server.
+
+## Q4: Explain the complete monitoring data flow.
+
+**Answer:**
+
+```text
+Linux / Application
+        |
+        v
+Exporter
+        |
+        v
+Prometheus Scrape
+        |
+        v
+Prometheus TSDB
+        |
+        v
+PromQL
+        |
+        v
+Grafana Dashboard
+```
+
+Alerting flow:
+
+```text
+Prometheus
+     |
+     v
+Alerting Rules
+     |
+     v
+Alertmanager
+     |
+     v
+Email / Webhook / Slack / On-call
+```
+
+## Q5: What is the difference between Prometheus and Grafana?
+
+**Answer:**
+
+| Prometheus | Grafana |
+|---|---|
+| Collects metrics | Visualizes data |
+| Stores time-series data | Connects to data sources |
+| Executes PromQL | Displays query results |
+| Evaluates alerting rules | Provides dashboards |
+| Supports service discovery | Provides panels and visualization |
+
+Grafana supports multiple data sources and is not limited to Prometheus.
+
+---
+
+# 3. Prometheus Installation
+
+## Q1: What are the prerequisites for installing Prometheus?
+
+**Answer:**
+
+Typical prerequisites include:
+
+- Linux server
+- Appropriate CPU and memory
+- Sufficient storage capacity
+- Network access to exporters
+- Dedicated service account
+- Firewall configuration
+- Retention policy
+- Backup strategy
+
+Production sizing should be based on active time-series count, ingestion rate, query workload, and retention requirements.
+
+## Q2: How do you create a dedicated Prometheus user?
+
+```bash
+sudo useradd \
+  --system \
+  --no-create-home \
+  --shell /usr/sbin/nologin \
+  prometheus
+```
+
+Create directories:
+
+```bash
+sudo mkdir -p /etc/prometheus
+sudo mkdir -p /var/lib/prometheus
+```
+
+Set ownership:
+
+```bash
+sudo chown -R prometheus:prometheus /etc/prometheus
+sudo chown -R prometheus:prometheus /var/lib/prometheus
+```
+
+## Q3: What is the main Prometheus configuration file?
+
+Typical binary installation path:
+
+```text
+/etc/prometheus/prometheus.yml
+```
+
+Example:
+
+```yaml
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+  scrape_timeout: 10s
+
+  external_labels:
+    environment: production
+    site: dc1
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager01.example.local:9093
+
+scrape_configs:
+
+  - job_name: prometheus
+
+    static_configs:
+      - targets:
+          - localhost:9090
+
+  - job_name: node
+
+    static_configs:
+      - targets:
+          - linux01.example.local:9100
+          - linux02.example.local:9100
+```
+
+## Q4: How do you create a systemd service for Prometheus?
+
+File:
+
+```text
+/etc/systemd/system/prometheus.service
+```
+
+Content:
+
+```ini
+[Unit]
+Description=Prometheus Monitoring
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=prometheus
+Group=prometheus
+Type=simple
+
+ExecStart=/usr/local/bin/prometheus \
+  --config.file=/etc/prometheus/prometheus.yml \
+  --storage.tsdb.path=/var/lib/prometheus \
+  --storage.tsdb.retention.time=15d \
+  --web.listen-address=127.0.0.1:9090
+
+Restart=on-failure
+RestartSec=5
+
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
+```
+
+If Grafana runs on another server, the Prometheus listening address and firewall rules must permit the required connection. Binding to `127.0.0.1` prevents remote access.
+
+## Q5: How do you start and enable Prometheus?
+
+```bash
+sudo systemctl daemon-reload
+
+sudo systemctl enable prometheus
+
+sudo systemctl start prometheus
+
+sudo systemctl status prometheus
+```
+
+View logs:
+
+```bash
+sudo journalctl -u prometheus -f
+```
+
+## Q6: How do you validate Prometheus configuration?
+
+```bash
+promtool check config /etc/prometheus/prometheus.yml
+```
+
+Validate rules:
+
+```bash
+promtool check rules /etc/prometheus/rules/*.yml
+```
+
+Check health:
+
+```bash
+curl http://127.0.0.1:9090/-/healthy
+```
+
+Check readiness:
+
+```bash
+curl http://127.0.0.1:9090/-/ready
+```
+
+---
+
+# 4. Prometheus Configuration and Administration
+
+## Q1: What is scrape_interval?
+
+**Answer:**
+
+It defines how frequently Prometheus collects metrics from targets.
+
+Example:
+
+```yaml
+global:
+  scrape_interval: 30s
+```
+
+Prometheus attempts to scrape each target every 30 seconds.
+
+A shorter interval provides more frequent measurements but increases:
+
+- Network traffic
+- Exporter workload
+- Sample ingestion rate
+- Storage consumption
+
+## Q2: What is the difference between scrape_interval and evaluation_interval?
+
+**Answer:**
+
+` scrape_interval ` defines how frequently metrics are collected.
+
+` evaluation_interval ` defines how frequently recording and alerting rules are evaluated.
+
+## Q3: What is scrape_timeout?
+
+**Answer:**
+
+It defines the maximum time Prometheus waits for a target to respond to a scrape request.
+
+It must not exceed the scrape interval.
+
+## Q4: How do you reload Prometheus configuration?
+
+If the lifecycle endpoint is enabled:
+
+```bash
+curl -X POST http://127.0.0.1:9090/-/reload
+```
+
+The lifecycle endpoint must be protected because it exposes administrative functionality.
+
+Alternatively, perform a controlled restart:
+
+```bash
+sudo systemctl restart prometheus
+```
+
+Always validate the configuration before reloading or restarting.
+
+## Q5: What is the difference between a Job and a Target?
+
+**Answer:**
+
+A Job is a logical group of similar scrape targets.
+
+A Target is an individual endpoint that Prometheus scrapes.
+
+Example:
+
+```yaml
+- job_name: linux-servers
+
+  static_configs:
+    - targets:
+        - 10.10.10.10:9100
+        - 10.10.10.11:9100
+```
+
+This configuration contains one job and two targets.
+
+---
+
+# 5. Metrics, Labels and Cardinality
+
+## Q1: What are the main Prometheus metric types?
+
+**Answer:**
+
+### Counter
+
+A cumulative value that normally increases over time and may reset when the application restarts.
+
+Example:
+
+```text
+http_requests_total
+```
+
+### Gauge
+
+A value that can increase or decrease.
+
+Example:
+
+```text
+node_memory_MemAvailable_bytes
+```
+
+### Histogram
+
+Measures the distribution of observations using buckets.
+
+Common use cases:
+
+- Request duration
+- Response size
+
+### Summary
+
+Calculates quantiles on the instrumented application side.
+
+Summary quantiles generally cannot be aggregated meaningfully across multiple instances.
+
+## Q2: What is the difference between Counter and Gauge?
+
+**Answer:**
+
+Counters represent cumulative events.
+
+Gauges represent values that can move in either direction.
+
+Typical PromQL functions for counters include:
+
+```promql
+rate()
+increase()
+```
+
+## Q3: What is a Label?
+
+**Answer:**
+
+Labels provide dimensions for identifying and filtering time series.
+
+Example:
+
+```text
+http_requests_total{
+  method="GET",
+  status="200",
+  instance="server01"
+}
+```
+
+## Q4: What is Cardinality?
+
+**Answer:**
+
+Cardinality represents the number of unique time series.
+
+Each unique combination of metric name and label values creates a separate time series.
+
+For example, using a unique `user_id` label for millions of users can create extremely high cardinality.
+
+Consequences include:
+
+- Increased RAM consumption
+- Increased disk usage
+- Slower queries
+- Increased TSDB overhead
+
+## Q5: Which labels should be avoided?
+
+**Answer:**
+
+Labels with extremely high numbers of unique values should generally be avoided.
+
+Examples:
+
+- User ID
+- Request ID
+- Transaction ID
+- Session ID
+- Full URLs containing dynamic identifiers
+
+Such information is usually better stored in logs or traces.
+
+---
+
+# 6. Exporters and Service Discovery
+
+## Q1: What is an Exporter?
+
+**Answer:**
+
+An exporter exposes system or application metrics in a format that Prometheus can scrape.
+
+Examples:
+
+| Exporter | Purpose |
+|---|---|
+| Node Exporter | Linux metrics |
+| Blackbox Exporter | HTTP, TCP, DNS probes |
+| Redis Exporter | Redis metrics |
+| PostgreSQL Exporter | PostgreSQL metrics |
+| Windows Exporter | Windows metrics |
+| cAdvisor | Container metrics |
+
+## Q2: What metrics does Node Exporter provide?
+
+**Answer:**
+
+- CPU
+- Memory
+- Swap
+- Filesystem
+- Disk I/O
+- Network
+- Load average
+- Kernel metrics
+
+Default port:
+
+```text
+9100
+```
+
+Endpoint:
+
+```text
+http://server-ip:9100/metrics
+```
+
+## Q3: How do you troubleshoot Node Exporter?
+
+```bash
+systemctl status node_exporter
+```
+
+Check listening port:
+
+```bash
+ss -lntp | grep 9100
+```
+
+Check metrics:
+
+```bash
+curl http://localhost:9100/metrics
+```
+
+Check firewall:
+
+```bash
+sudo firewall-cmd --list-ports
+```
+
+## Q4: What is Blackbox Exporter?
+
+**Answer:**
+
+Blackbox Exporter performs active probes against external services.
+
+Supported probe types include:
+
+- HTTP
+- HTTPS
+- TCP
+- DNS
+- ICMP, subject to permissions and configuration
+
+It is useful for testing service availability from the monitoring server's network perspective.
+
+## Q5: What is Service Discovery?
+
+**Answer:**
+
+Service Discovery automatically identifies monitoring targets.
+
+Common discovery mechanisms include:
+
+- Static configuration
+- File-based discovery
+- DNS discovery
+- Kubernetes discovery
+- Consul discovery
+
+## Q6: What is the difference between relabel_configs and metric_relabel_configs?
+
+**Answer:**
+
+`relabel_configs` operates on target labels before scraping.
+
+`metric_relabel_configs` operates on scraped samples before they are ingested into TSDB.
+
+---
+
+# 7. PromQL
+
+## Q1: What is PromQL?
+
+**Answer:**
+
+PromQL is the Prometheus Query Language used to retrieve, filter, aggregate, and analyze time-series metrics.
+
+## Q2: How do you check target availability?
+
+```promql
+up
+```
+
+A value of 1 indicates a successful scrape.
+
+A value of 0 indicates a failed scrape.
+
+## Q3: How do you calculate the HTTP request rate over five minutes?
+
+```promql
+rate(http_requests_total[5m])
+```
+
+## Q4: What is the difference between rate() and irate()?
+
+**Answer:**
+
+`rate()` calculates the average per-second increase over a specified range.
+
+`irate()` calculates the rate using the last two samples.
+
+`irate()` is more sensitive to short-term changes. `rate()` is usually preferred for dashboards and alerting.
+
+## Q5: How do you calculate the increase of a counter over one hour?
+
+```promql
+increase(http_requests_total[1h])
+```
+
+## Q6: How do you calculate CPU utilization?
+
+```promql
+100 * (
+  1 - avg by (instance) (
+    rate(
+      node_cpu_seconds_total{
+        mode="idle"
+      }[5m]
+    )
+  )
+)
+```
+
+## Q7: How do you calculate memory utilization?
+
+```promql
+100 * (
+  1 -
+  node_memory_MemAvailable_bytes
+  /
+  node_memory_MemTotal_bytes
+)
+```
+
+## Q8: How do you calculate filesystem utilization?
+
+```promql
+100 * (
+  1 -
+  node_filesystem_avail_bytes
+  /
+  node_filesystem_size_bytes
+)
+```
+
+In production, virtual and irrelevant filesystems should be filtered.
+
+## Q9: How do you calculate network receive throughput?
+
+```promql
+rate(
+  node_network_receive_bytes_total[5m]
+)
+```
+
+## Q10: How do you calculate network transmit throughput?
+
+```promql
+rate(
+  node_network_transmit_bytes_total[5m]
+)
+```
+
+## Q11: How do you calculate P95 request latency?
+
+```promql
+histogram_quantile(
+  0.95,
+  sum by (le, job) (
+    rate(
+      http_request_duration_seconds_bucket[5m]
+    )
+  )
+)
+```
+
+This assumes that the application exposes a compatible histogram metric.
+
+## Q12: How do you calculate HTTP 5xx error percentage?
+
+```promql
+100 *
+sum(
+  rate(
+    http_requests_total{
+      status=~"5.."
+    }[5m]
+  )
+)
+/
+sum(
+  rate(
+    http_requests_total[5m]
+  )
+)
+```
+
+A production query should handle the case where the denominator is zero.
+
+## Q13: What is the difference between sum by and sum without?
+
+**Answer:**
+
+```promql
+sum by (job)
+```
+
+Keeps only the `job` label in the resulting aggregation.
+
+```promql
+sum without (instance)
+```
+
+Keeps all labels except `instance`.
+
+## Q14: Why does a PromQL query return No Data?
+
+**Answer:**
+
+Possible reasons include:
+
+- The metric does not exist.
+- The label selector is incorrect.
+- The target is down.
+- The selected time range is incorrect.
+- Data is outside the retention period.
+- System clocks are inconsistent.
+- The selected function does not have enough samples.
+
+---
+
+# 8. Recording Rules and Alerting Rules
+
+## Q1: What is a Recording Rule?
+
+**Answer:**
+
+A recording rule precomputes and stores the result of a PromQL expression as a new time series.
+
+It is useful for expensive or frequently executed queries.
+
+Example:
+
+```yaml
+groups:
+  - name: node-recording-rules
+
+    interval: 30s
+
+    rules:
+
+      - record: instance:node_cpu_utilisation:rate5m
+
+        expr: |
+          100 * (
+            1 -
+            avg by (instance) (
+              rate(
+                node_cpu_seconds_total{
+                  mode="idle"
+                }[5m]
+              )
+            )
+          )
+```
+
+Benefits:
+
+- Reduced query workload
+- Faster dashboards
+- Simpler alert expressions
+
+## Q2: What is an Alerting Rule?
+
+**Answer:**
+
+An alerting rule defines a condition that generates an alert when it becomes true.
+
+Example:
+
+```yaml
+groups:
+  - name: infrastructure-alerts
+
+    rules:
+
+      - alert: InstanceDown
+
+        expr: up == 0
+
+        for: 5m
+
+        labels:
+          severity: critical
+
+        annotations:
+          summary: "Instance is down"
+
+          description: "Target {{ $labels.instance }} is unavailable."
+```
+
+## Q3: What does the for field mean?
+
+**Answer:**
+
+It specifies how long an alert condition must remain true before the alert changes from Pending to Firing.
+
+Example:
+
+```yaml
+for: 5m
+```
+
+The condition must remain active for five minutes.
+
+## Q4: How do you validate alerting rules?
+
+```bash
+promtool check rules /etc/prometheus/rules/*.yml
+```
+
+The Prometheus UI also provides:
+
+```text
+/rules
+/alerts
+```
+
+---
+
+# 9. Alertmanager
+
+## Q1: What is Alertmanager?
+
+**Answer:**
+
+Alertmanager handles alerts generated by Prometheus.
+
+Its main features include:
+
+- Routing
+- Grouping
+- Deduplication
+- Inhibition
+- Silencing
+- Notifications
+
+## Q2: What is the difference between Prometheus alerting and Alertmanager?
+
+**Answer:**
+
+Prometheus evaluates alert conditions.
+
+Alertmanager manages how alerts are grouped, routed, suppressed, and delivered.
+
+## Q3: What is Alert Grouping?
+
+**Answer:**
+
+Grouping combines related alerts into a single notification to reduce notification noise.
+
+## Q4: What is Inhibition?
+
+**Answer:**
+
+Inhibition suppresses lower-level or dependent alerts when a higher-level alert is active.
+
+For example, if an entire data center becomes unavailable, sending individual notifications for every affected service may not be useful.
+
+## Q5: What is Silence?
+
+**Answer:**
+
+Silence temporarily suppresses matching alerts.
+
+It is commonly used during planned maintenance.
+
+Every silence should have an owner, a reason, and an expiration time.
+
+## Q6: Provide an Alertmanager configuration example.
+
+```yaml
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: default
+
+  group_by:
+    - alertname
+    - cluster
+    - environment
+
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+  routes:
+    - matchers:
+        - severity="critical"
+
+      receiver: critical-team
+
+receivers:
+
+  - name: default
+
+    email_configs:
+      - to: ops@example.local
+        from: prometheus@example.local
+        smarthost: mail.example.local:587
+        require_tls: true
+
+  - name: critical-team
+
+    webhook_configs:
+      - url: https://incident.example.local/webhook
+        send_resolved: true
+```
+
+Validate the configuration:
+
+```bash
+amtool check-config /etc/alertmanager/alertmanager.yml
+```
+
+SMTP credentials and other secrets should not be stored in publicly accessible configuration files.
+
+---
+
+# 10. Prometheus TSDB and Storage
+
+## Q1: Where does Prometheus store metrics?
+
+**Answer:**
+
+Prometheus uses its internal Time Series Database, known as TSDB.
+
+A common storage path is:
+
+```text
+/var/lib/prometheus
+```
+
+The actual location is defined by:
+
+```bash
+--storage.tsdb.path
+```
+
+## Q2: What is Retention?
+
+**Answer:**
+
+Retention defines how long Prometheus keeps metric data.
+
+Example:
+
+```bash
+--storage.tsdb.retention.time=30d
+```
+
+A storage-size limit can also be configured:
+
+```bash
+--storage.tsdb.retention.size=100GB
+```
+
+## Q3: Why does Prometheus consume too much RAM?
+
+**Answer:**
+
+Common causes include:
+
+- High cardinality
+- Too many active time series
+- Very short scrape intervals
+- Unnecessary metrics
+- Expensive queries
+- Excessive recording rules
+
+## Q4: Is Prometheus suitable for long-term storage?
+
+**Answer:**
+
+Prometheus is commonly used for operational time-series storage within a defined retention period.
+
+For long-term storage and larger-scale querying, additional systems can be used:
+
+- Thanos
+- Grafana Mimir
+- Cortex
+
+## Q5: How do you back up Prometheus?
+
+**Answer:**
+
+A TSDB-consistent backup method should be used.
+
+If the Admin API is enabled, a snapshot can be created:
+
+```bash
+curl -X POST \
+  http://127.0.0.1:9090/api/v1/admin/tsdb/snapshot
+```
+
+Enabling the Admin API introduces security considerations and requires strict access control.
+
+Simply copying live TSDB files may produce an inconsistent backup.
+
+---
+
+# 11. Grafana Installation and Administration
+
+## Q1: What is Grafana?
+
+**Answer:**
+
+Grafana is an open-source analytics and visualization platform.
+
+Its capabilities include:
+
+- Data source integration
+- Dashboards
+- Panels
+- Alerting
+- Variables
+- Provisioning
+- User management
+- RBAC
+
+## Q2: What is the default Grafana port?
+
+```text
+3000
+```
+
+## Q3: How do you manage Grafana with systemd?
+
+```bash
+sudo systemctl status grafana-server
+
+sudo systemctl enable grafana-server
+
+sudo systemctl start grafana-server
+
+sudo systemctl restart grafana-server
+```
+
+View logs:
+
+```bash
+sudo journalctl -u grafana-server -f
+```
+
+## Q4: Where is the Grafana configuration file?
+
+For a typical package-based installation:
+
+```text
+/etc/grafana/grafana.ini
+```
+
+Common directories:
+
+```text
+/etc/grafana/
+/var/lib/grafana/
+/var/log/grafana/
+```
+
+Exact paths depend on the installation method.
+
+## Q5: Provide an example Grafana configuration.
+
+```ini
+[server]
+protocol = http
+http_addr = 127.0.0.1
+http_port = 3000
+domain = grafana.example.local
+root_url = https://grafana.example.local/
+
+[users]
+allow_sign_up = false
+
+[auth.anonymous]
+enabled = false
+
+[security]
+cookie_secure = true
+strict_transport_security = true
+```
+
+If TLS terminates at a reverse proxy or load balancer, proxy headers and `root_url` must match the actual deployment architecture.
+
+## Q6: Does Grafana support authentication?
+
+**Answer:**
+
+Yes. Grafana provides built-in authentication and supports external authentication integrations.
+
+Initial credentials and authentication settings must be secured immediately after installation.
+
+---
+
+# 12. Dashboards and Panels
+
+## Q1: What is a Dashboard?
+
+**Answer:**
+
+A dashboard is a collection of panels used to visualize metrics and operational information for a system or service.
+
+## Q2: What is a Panel?
+
+**Answer:**
+
+A panel is an individual visualization component.
+
+Common panel types include:
+
+- Time Series
+- Stat
+- Gauge
+- Bar Chart
+- Table
+- Heatmap
+
+## Q3: What should an infrastructure dashboard contain?
+
+**Answer:**
+
+A useful infrastructure dashboard commonly includes:
+
+- CPU utilization
+- Memory usage
+- Disk usage
+- Network throughput
+- Load average
+- Service availability
+- Error rate
+- Latency
+- Active alerts
+
+Time range, refresh interval, units, and thresholds should be configured consistently.
+
+## Q4: Why can a Grafana dashboard become slow?
+
+**Answer:**
+
+Common causes include:
+
+- Expensive queries
+- High cardinality
+- Too many panels
+- Short refresh intervals
+- Large time ranges
+- Slow data sources
+- Expensive transformations
+
+Grafana Query Inspector is useful for investigating query execution.
+
+---
+
+# 13. Data Sources and Variables
+
+## Q1: What is a Data Source?
+
+**Answer:**
+
+A data source is a system from which Grafana retrieves data.
+
+Examples include:
+
+- Prometheus
+- Loki
+- Elasticsearch
+- InfluxDB
+- PostgreSQL
+
+## Q2: How do you connect Prometheus to Grafana?
+
+**Answer:**
+
+Navigate to:
+
+```text
+Connections
+    |
+    v
+Data Sources
+    |
+    v
+Add Data Source
+    |
+    v
+Prometheus
+```
+
+Set the Prometheus URL:
+
+```text
+http://prometheus.example.local:9090
+```
+
+Then select Save & Test.
+
+Important: If Grafana runs inside Docker, `localhost` refers to the Grafana container itself, not the Prometheus host.
+
+## Q3: What is a Grafana Variable?
+
+**Answer:**
+
+Variables allow users to dynamically select environments, clusters, jobs, or instances.
+
+Example query:
+
+```promql
+label_values(up, job)
+```
+
+The resulting variable can be referenced by dashboard queries.
+
+---
+
+# 14. Grafana Provisioning
+
+## Q1: What is Provisioning?
+
+**Answer:**
+
+Provisioning allows Grafana data sources, dashboards, and other settings to be defined through configuration files.
+
+Benefits:
+
+- Version control
+- Repeatability
+- Reduced manual configuration
+- Git-based management
+- Easier disaster recovery
+
+## Q2: Provide an example Prometheus data source provisioning file.
+
+```yaml
+apiVersion: 1
+
+datasources:
+
+  - name: Prometheus
+
+    type: prometheus
+
+    access: proxy
+
+    url: http://prometheus.example.local:9090
+
+    isDefault: true
+
+    editable: false
+```
+
+Sensitive information should not be committed to public repositories.
+
+## Q3: Why should dashboards be stored in Git?
+
+**Answer:**
+
+Version control provides:
+
+- Change history
+- Code review
+- Rollback
+- Environment consistency
+- Disaster recovery
+- Repeatable deployment
+
+---
+
+# 15. Security and Hardening
+
+## Q1: What are the main Prometheus security recommendations?
+
+**Answer:**
+
+- Restrict network access.
+- Configure firewall rules.
+- Use TLS.
+- Use a secure reverse proxy where required.
+- Protect administrative endpoints.
+- Run Prometheus as a non-root user.
+- Restrict exporter access.
+- Manage credentials securely.
+
+Prometheus does not provide a complete built-in enterprise authentication and RBAC system by default.
+
+## Q2: What are the main Grafana security recommendations?
+
+**Answer:**
+
+- Disable unnecessary anonymous access.
+- Disable public registration if not required.
+- Use SSO where appropriate.
+- Configure RBAC.
+- Restrict data source permissions.
+- Enable TLS.
+- Protect secrets.
+- Control installed plugins.
+- Apply security updates.
+
+## Q3: Why should exporter endpoints not be publicly accessible?
+
+**Answer:**
+
+Metric endpoints can expose information about:
+
+- Hostnames
+- Software versions
+- Service status
+- Infrastructure details
+
+Exporter access should be restricted to authorized monitoring systems.
+
+---
+
+# 16. Backup and Restore
+
+## Q1: What should be included in a Grafana backup?
+
+**Answer:**
+
+A complete backup plan should consider:
+
+- Grafana database
+- Dashboards
+- Data sources
+- Provisioning files
+- Configuration
+- Required plugins
+- Certificates
+- External authentication configuration
+
+## Q2: Is backing up the Grafana database sufficient?
+
+**Answer:**
+
+Not always.
+
+Provisioning files, configuration, plugins, and externally managed secrets may also be required for a complete recovery.
+
+## Q3: What should you do before upgrading Grafana?
+
+**Answer:**
+
+1. Record the current version.
+2. Review release notes.
+3. Check plugin compatibility.
+4. Take a backup.
+5. Test the restore procedure.
+6. Test the upgrade in staging.
+7. Execute a controlled production change.
+8. Prepare a rollback plan.
+
+---
+
+# 17. Linux and Docker Monitoring
+
+## Q1: Which exporter is commonly used for Linux monitoring?
+
+**Answer:**
+
+Node Exporter is commonly used.
+
+Important metrics include:
+
+- CPU
+- Memory
+- Swap
+- Filesystem
+- Disk I/O
+- Network
+- Load average
+
+## Q2: How do you calculate Linux CPU utilization?
+
+```promql
+100 * (
+  1 -
+  avg by (instance) (
+    rate(node_cpu_seconds_total{mode="idle"}[5m])
+  )
+)
+```
+
+## Q3: How do you monitor Docker containers?
+
+**Answer:**
+
+Common monitoring options include:
+
+- cAdvisor
+- Docker Engine metrics
+- Dedicated exporters
+- Application instrumentation
+
+Important metrics:
+
+- Container CPU
+- Container memory
+- Container restarts
+- OOM events
+- Network traffic
+- Container availability
+
+Example:
+
+```promql
+rate(container_cpu_usage_seconds_total[5m])
+```
+
+```promql
+container_memory_working_set_bytes
+```
+
+Exact metric names depend on the exporter and its version.
+
+---
+
+# 18. Enterprise Middleware Monitoring
+
+## Q1: Which RabbitMQ metrics are important?
+
+**Answer:**
+
+- Ready messages
+- Unacknowledged messages
+- Publish rate
+- Delivery rate
+- Consumer count
+- Connection count
+- Channel count
+- Memory alarms
+- Disk alarms
+- Node health
+
+## Q2: Which Redis metrics are important?
+
+**Answer:**
+
+- Connected clients
+- Used memory
+- Memory fragmentation
+- Keyspace hits
+- Keyspace misses
+- Command rate
+- Replication lag
+- Persistence status
+
+## Q3: Which Kafka metrics are important?
+
+**Answer:**
+
+- Broker availability
+- Consumer lag
+- Under-replicated partitions
+- Offline partitions
+- Request latency
+- Throughput
+- Disk usage
+- Network traffic
+- Controller and quorum health
+
+## Q4: Which MinIO metrics are important?
+
+**Answer:**
+
+- Node health
+- Drive health
+- Disk capacity
+- Used storage
+- Request rate
+- Request latency
+- Error rate
+- Replication status
+- Healing status
+
+## Q5: Which IBM MQ metrics are important?
+
+**Answer:**
+
+- Queue depth
+- Queue manager status
+- Channel status
+- Message throughput
+- Channel errors
+- Queue-full conditions
+- Connection status
+
+For IBM MQ and Hazelcast, use an exporter, agent, or supported monitoring interface compatible with the deployed version.
+
+---
+
+# 19. Kubernetes Monitoring
+
+## Q1: What is a typical Kubernetes monitoring architecture?
+
+**Answer:**
+
+Common components include:
+
+- Prometheus
+- Grafana
+- Alertmanager
+- Node Exporter
+- kube-state-metrics
+- Kubelet metrics
+- cAdvisor
+- Prometheus Operator
+
+## Q2: What is kube-state-metrics?
+
+**Answer:**
+
+kube-state-metrics retrieves Kubernetes object state through the Kubernetes API and exposes it as Prometheus metrics.
+
+Examples:
+
+- Pod status
+- Deployment status
+- StatefulSet status
+- Node status
+- PVC status
+- Job status
+- CronJob status
+
+## Q3: What is the difference between kube-state-metrics and Metrics Server?
+
+**Answer:**
+
+kube-state-metrics exposes Kubernetes object state.
+
+Metrics Server provides resource usage metrics to APIs such as `kubectl top`.
+
+Metrics Server is not a replacement for Prometheus historical monitoring.
+
+## Q4: What is Prometheus Operator?
+
+**Answer:**
+
+Prometheus Operator manages Prometheus-related resources in Kubernetes.
+
+It uses custom resources such as:
+
+- Prometheus
+- Alertmanager
+- ServiceMonitor
+- PodMonitor
+- PrometheusRule
+
+## Q5: What is the difference between ServiceMonitor and PodMonitor?
+
+**Answer:**
+
+ServiceMonitor discovers targets through Kubernetes Services.
+
+PodMonitor discovers and monitors Pods directly.
+
+## Q6: Which commands are useful for Kubernetes monitoring troubleshooting?
+
+```bash
+kubectl get pods -A
+```
+
+```bash
+kubectl get servicemonitor,podmonitor -A
+```
+
+```bash
+kubectl get svc,endpoints,endpointslices -n <namespace>
+```
+
+```bash
+kubectl get prometheus -A
+```
+
+```bash
+kubectl logs -n <namespace> <prometheus-pod>
+```
+
+```bash
+kubectl describe servicemonitor <name> -n <namespace>
+```
+
+---
+
+# 20. High Availability and Scalability
+
+## Q1: What Prometheus architecture would you recommend for production?
+
+**Answer:**
+
+A single Prometheus instance can become a single point of failure.
+
+For critical environments, deploy independent Prometheus replicas with consistent scrape configurations.
+
+Alertmanager can also run in a highly available cluster.
+
+For additional capabilities, consider:
+
+- Long-term storage
+- Global querying
+- Deduplication
+- Horizontal scalability
+
+Common solutions include:
+
+- Thanos
+- Grafana Mimir
+- Cortex
+
+## Q2: What is Thanos?
+
+**Answer:**
+
+Thanos extends Prometheus architecture with additional capabilities.
+
+Features include:
+
+- Global querying
+- Deduplication
+- Object storage integration
+- Long-term storage
+- Downsampling
+
+## Q3: How can Grafana be deployed in HA mode?
+
+**Answer:**
+
+A typical architecture is:
+
+```text
+              Users
+                |
+                v
+          Load Balancer
+                |
+        -----------------
+        |               |
+        v               v
+    Grafana-01      Grafana-02
+        |               |
+        -----------------
+                |
+                v
+         PostgreSQL HA
+```
+
+Important considerations:
+
+- Multiple Grafana replicas
+- Load balancer
+- Shared supported database
+- Consistent provisioning
+- Identical plugins
+- TLS
+- SSO and RBAC
+- Backup and restore
+
+SQLite is suitable for simple single-instance deployments, not multi-replica HA.
+
+## Q4: Does a load balancer alone provide high availability?
+
+**Answer:**
+
+No.
+
+The complete architecture must also consider:
+
+- Database HA
+- Storage
+- Network
+- DNS
+- Backup
+- Authentication
+- Plugin compatibility
+- Failure domains
+
+## Q5: How would you monitor multiple data centers?
+
+**Answer:**
+
+I would deploy local Prometheus instances in each data center.
+
+Each instance would use external labels to identify its site and cluster.
+
+A global query layer could provide centralized visibility.
+
+Local monitoring should continue working during WAN connectivity failures.
+
+---
+
+# 21. Troubleshooting Scenarios
+
+## Scenario 1: A Prometheus target is DOWN.
+
+**Investigation:**
+
+1. Review the error in the Targets page.
+2. Check DNS resolution.
+3. Check firewall rules.
+4. Verify network connectivity.
+5. Check exporter status.
+6. Validate TLS and authentication.
+7. Review scrape timeout.
+
+Commands:
+
+```bash
+curl -v http://target-host:9100/metrics
+```
+
+```bash
+getent hosts target-host
+```
+
+```bash
+nc -vz target-host 9100
+```
+
+```bash
+systemctl status node_exporter
+```
+
+## Scenario 2: Prometheus fails to start.
+
+Commands:
+
+```bash
+systemctl status prometheus
+```
+
+```bash
+journalctl -u prometheus -n 200 --no-pager
+```
+
+```bash
+promtool check config /etc/prometheus/prometheus.yml
+```
+
+```bash
+df -h
+```
+
+```bash
+df -i
+```
+
+Possible causes:
+
+- Invalid configuration
+- Permission problems
+- Disk full
+- Invalid command-line flags
+- Invalid rule files
+- Version incompatibility
+
+## Scenario 3: Prometheus has filled the disk.
+
+**Investigation:**
+
+1. Identify the actual TSDB directory.
+2. Check disk usage.
+3. Check inode usage.
+4. Review cardinality.
+5. Review active series.
+6. Review scrape intervals.
+7. Review retention settings.
+8. Remove unnecessary metrics through configuration changes.
+
+Never manually delete active TSDB files as a routine cleanup procedure.
+
+## Scenario 4: Grafana displays No Data.
+
+**Investigation:**
+
+1. Verify the data source.
+2. Run the query directly in Prometheus.
+3. Check the dashboard time range.
+4. Validate labels.
+5. Review dashboard variables.
+6. Check target availability.
+7. Check time synchronization.
+8. Use Query Inspector.
+
+## Scenario 5: Grafana cannot connect to Prometheus.
+
+Test connectivity from the Grafana runtime environment:
+
+```bash
+curl -v http://prometheus.example.local:9090/-/ready
+```
+
+```bash
+getent hosts prometheus.example.local
+```
+
+```bash
+nc -vz prometheus.example.local 9090
+```
+
+If Grafana runs in Docker, `localhost` points to the Grafana container itself.
+
+## Scenario 6: Alerts are not being delivered.
+
+**Investigation:**
+
+1. Check alert state in Prometheus.
+2. Check Pending or Firing status.
+3. Verify Prometheus-to-Alertmanager connectivity.
+4. Check Alertmanager alert status.
+5. Review routing configuration.
+6. Verify receiver configuration.
+7. Check SMTP or webhook connectivity.
+8. Review TLS and credentials.
+9. Inspect logs.
+
+## Scenario 7: Grafana dashboards are slow.
+
+Investigate:
+
+- Query Inspector
+- Number of panels
+- Refresh intervals
+- Time ranges
+- Data source latency
+- Cardinality
+- Grafana CPU and RAM
+- Database performance
+
+## Scenario 8: Exporter is running but Prometheus cannot scrape it.
+
+Check:
+
+- Bind address
+- Firewall
+- Routing
+- DNS
+- Port availability
+- SELinux
+- AppArmor
+- Metrics endpoint
+- Timeout settings
+
+Always test connectivity from the Prometheus server itself.
+
+---
+
+# 22. Senior and Expert Interview Scenarios
+
+## Scenario A: Design monitoring for 500 Linux servers across two data centers.
+
+**Suggested Answer:**
+
+1. Categorize servers by site and environment.
+2. Install Node Exporter on monitored servers.
+3. Restrict exporter ports.
+4. Deploy local Prometheus instances in each data center.
+5. Implement service discovery.
+6. Deploy Alertmanager with HA where required.
+7. Build standard Grafana dashboards.
+8. Configure external labels for site and environment.
+9. Define retention and capacity planning.
+10. Implement backup and restore.
+11. Monitor the monitoring infrastructure itself.
+12. Test WAN and node failures.
+
+## Scenario B: Prometheus memory consumption suddenly increases.
+
+**Suggested Answer:**
+
+First, investigate active series and cardinality.
+
+Then review:
+
+- Newly introduced metrics
+- High-cardinality labels
+- Target count
+- Scrape intervals
+- Expensive queries
+- Recording rules
+
+The solution should address the actual root cause. Simply increasing RAM is not necessarily a permanent fix.
+
+## Scenario C: All alerts become active simultaneously.
+
+**Suggested Answer:**
+
+First, determine whether there is a shared infrastructure failure or a monitoring-system problem.
+
+Investigate:
+
+- Network
+- DNS
+- Prometheus
+- Exporters
+- Target availability
+- Alertmanager
+
+Then review grouping and inhibition to reduce alert storms.
+
+## Scenario D: Grafana must run on two nodes in HA mode.
+
+**Suggested Answer:**
+
+I would deploy:
+
+- Two Grafana replicas
+- A load balancer
+- PostgreSQL or MySQL with HA
+- Consistent provisioning
+- Identical plugins
+- TLS
+- SSO
+- RBAC
+- Backup
+- Failover testing
+
+I would not recommend sharing a SQLite database over NFS as an HA solution.
+
+## Scenario E: The data center has no internet access.
+
+**Suggested Answer:**
+
+I would prepare:
+
+- Internal package repositories
+- Mirrored installation packages
+- Internal container registry
+- Required exporters
+- Required Grafana plugins
+- Version and checksum records
+- Configuration stored in Git
+- No runtime dependency on public internet services
+
+## Scenario F: The application is DOWN from the user perspective, but Prometheus reports UP.
+
+**Suggested Answer:**
+
+Prometheus may only be scraping the exporter, not testing the actual application.
+
+I would implement:
+
+- Blackbox Exporter
+- HTTP health checks
+- TCP probes
+- DNS probes
+- Synthetic monitoring from the user network
+
+## Scenario G: Kafka consumer lag is high while CPU usage is low.
+
+**Suggested Answer:**
+
+I would investigate:
+
+- Consumer groups
+- Topics
+- Partitions
+- Produce rate
+- Consume rate
+- Consumer restarts
+- Rebalances
+- Broker health
+- Disk performance
+- Network performance
+
+Low CPU usage does not necessarily mean Kafka is healthy.
+
+## Scenario H: Dashboards become empty after changing metric labels.
+
+**Suggested Answer:**
+
+I would investigate:
+
+- New metric names
+- Label names
+- Label values
+- Dashboard variables
+- Recording rules
+- PromQL expressions
+- Differences between dashboard versions
+
+Dashboard changes should be version-controlled in Git.
+
+## Scenario I: Two Prometheus servers send duplicate alerts.
+
+**Suggested Answer:**
+
+Independent Prometheus replicas may evaluate identical rules and send duplicate alerts.
+
+I would review:
+
+- External labels
+- Alertmanager HA configuration
+- Deduplication
+- Thanos or global monitoring architecture
+
+## Scenario J: How do you make a monitoring platform reliable?
+
+**Suggested Answer:**
+
+- Monitor the monitoring stack itself.
+- Implement a dead man's switch.
+- Use synthetic monitoring.
+- Provide independent alerting for critical failures.
+- Test backup and restore.
+- Maintain operational runbooks.
+- Assign alert ownership.
+- Define SLOs.
+- Perform controlled failure drills.
+
+---
+
+# 23. Production Readiness Checklist
+
+## Prometheus
+
+- [ ] Scrape intervals are appropriate.
+- [ ] Evaluation intervals are defined.
+- [ ] Service discovery is configured.
+- [ ] Cardinality is controlled.
+- [ ] Retention is defined.
+- [ ] Disk capacity is calculated.
+- [ ] Rules are validated.
+- [ ] Alertmanager HA is configured where required.
+- [ ] Endpoint access is restricted.
+- [ ] Backup and restore are tested.
+- [ ] Prometheus itself is monitored.
+
+## Grafana
+
+- [ ] Unnecessary anonymous access is disabled.
+- [ ] Unnecessary public registration is disabled.
+- [ ] RBAC is configured.
+- [ ] TLS is enabled.
+- [ ] Data sources are secured.
+- [ ] Dashboards are stored in Git.
+- [ ] Provisioning is implemented.
+- [ ] Plugins are controlled.
+- [ ] Backup and restore are tested.
+- [ ] HA uses an appropriate shared database.
+
+## Operations
+
+- [ ] Critical alerts have runbooks.
+- [ ] Every alert has an owner.
+- [ ] Severity levels are defined.
+- [ ] Thresholds are based on real baselines.
+- [ ] User-perspective monitoring is implemented.
+- [ ] Internal monitoring is implemented.
+- [ ] Changes are tested in staging.
+
+---
+
+# Official Documentation
+
+Prometheus Documentation:
+https://prometheus.io/docs/
+
+PromQL:
+https://prometheus.io/docs/prometheus/latest/querying/basics/
+
+Prometheus Configuration:
+https://prometheus.io/docs/prometheus/latest/configuration/configuration/
+
+Prometheus Alerting:
+https://prometheus.io/docs/alerting/latest/overview/
+
+Grafana Documentation:
+https://grafana.com/docs/grafana/latest/
+
+Grafana Provisioning:
+https://grafana.com/docs/grafana/latest/administration/provisioning/
+
+Node Exporter:
+https://github.com/prometheus/node_exporter
+
+Blackbox Exporter:
+https://github.com/prometheus/blackbox_exporter
+
+---
+
+**Important:** Commands, flags, APIs, configuration options, and file paths may differ depending on software versions and installation methods. Always verify compatibility with the deployed version and follow the organization's production change-management process.
