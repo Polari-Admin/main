@@ -1,0 +1,1083 @@
+
+# راهنمای جامع مصاحبه GitLab
+## ویژه مدیران سیستم و مهندسان DevOps — سطح Junior تا Senior/Expert
+
+این مستند برای آمادگی مصاحبه‌های تخصصی و کار عملی در محیط‌های سازمانی تهیه شده است.
+
+## فهرست مطالب
+
+1. معماری و اجزای GitLab
+2. نصب و راه‌اندازی GitLab
+3. مدیریت GitLab Omnibus
+4. مدیریت کاربران و دسترسی‌ها
+5. مفاهیم Git و Repository
+6. GitLab CI/CD
+7. GitLab Runner و Executorها
+8. مدیریت Variables و Secrets
+9. Artifact و Cache
+10. Container Registry
+11. اتصال GitLab به Kubernetes
+12. Backup و Restore
+13. معماری HA و Load Balancing
+14. PostgreSQL، Redis و Gitaly
+15. Monitoring و Logging
+16. امنیت و Hardening
+17. Upgrade و Migration
+18. سناریوهای عملی عیب‌یابی
+19. سناریوهای طراحی معماری
+20. سؤالات Senior و Expert
+
+---
+
+# 1. معماری و اجزای GitLab
+
+### سؤال 1: GitLab چیست؟
+
+**پاسخ:**
+
+GitLab یک پلتفرم DevOps برای مدیریت چرخه عمر توسعه نرم‌افزار است که قابلیت‌های زیر را ارائه می‌دهد:
+
+- Git Repository Management
+- Source Code Management
+- Merge Request
+- Issue Tracking
+- CI/CD
+- Container Registry
+- Package Registry
+- Security Scanning
+- Deployment Management
+- User and Access Management
+
+تفاوت Git و GitLab:
+
+- Git یک سیستم کنترل نسخه توزیع‌شده است.
+- GitLab پلتفرمی برای میزبانی Git و مدیریت فرآیند توسعه و تحویل نرم‌افزار است.
+
+### سؤال 2: اجزای اصلی GitLab کدام‌اند؟
+
+**پاسخ:**
+
+| Component | وظیفه |
+|---|---|
+| Nginx | دریافت درخواست‌های HTTP/HTTPS |
+| GitLab Workhorse | مدیریت درخواست‌ها و انتقال فایل |
+| Puma | اجرای برنامه Rails |
+| Sidekiq | پردازش Jobهای پس‌زمینه |
+| PostgreSQL | دیتابیس اصلی |
+| Redis | Cache و Queue |
+| Gitaly | مدیریت عملیات Git Repository |
+| GitLab Shell | مدیریت ارتباط Git از طریق SSH |
+| Prometheus | جمع‌آوری Metrics |
+| Object Storage | ذخیره Artifact و فایل‌ها |
+
+### سؤال 3: تفاوت Puma و Sidekiq چیست؟
+
+**پاسخ:**
+
+Puma درخواست‌های وب را پردازش می‌کند.
+
+Sidekiq وظایف پس‌زمینه مانند موارد زیر را اجرا می‌کند:
+
+- ارسال Email
+- پردازش Background Job
+- برخی عملیات Repository
+- پردازش رویدادهای داخلی
+- عملیات زمان‌بر غیرهم‌زمان
+
+### سؤال 4: Gitaly چیست؟
+
+**پاسخ:**
+
+Gitaly سرویسی است که عملیات Git Repository را مدیریت می‌کند.
+
+عملیات مهم:
+
+- Clone
+- Fetch
+- Push
+- Repository Maintenance
+- Git Object Management
+
+Gitaly باعث می‌شود دسترسی GitLab به Repositoryها از طریق یک سرویس مشخص و قابل مدیریت انجام شود.
+
+### سؤال 5: تفاوت GitLab Self-Managed و GitLab.com چیست؟
+
+**پاسخ:**
+
+در Self-Managed سازمان مسئول نصب، نگهداری، امنیت، Backup و HA است.
+
+در GitLab.com زیرساخت اصلی توسط ارائه‌دهنده مدیریت می‌شود.
+
+---
+
+# 2. نصب و راه‌اندازی GitLab
+
+### سؤال 6: قبل از نصب GitLab چه مواردی را بررسی می‌کنید؟
+
+**پاسخ:**
+
+1. نسخه سیستم‌عامل
+2. منابع CPU و RAM
+3. ظرفیت Disk
+4. DNS و FQDN
+5. گواهی SSL
+6. Firewall
+7. پورت‌های موردنیاز
+8. SMTP
+9. LDAP یا Active Directory
+10. Backup
+11. معماری HA
+12. Storage موردنیاز
+
+### سؤال 7: فایل اصلی تنظیمات GitLab کجاست؟
+
+**پاسخ:**
+
+در نصب Omnibus:
+
+```bash
+/etc/gitlab/gitlab.rb
+```
+
+پس از تغییر تنظیمات:
+
+```bash
+sudo gitlab-ctl reconfigure
+```
+
+### سؤال 8: چگونه URL اصلی GitLab را تنظیم می‌کنید؟
+
+```ruby
+external_url 'https://gitlab.example.com'
+```
+
+سپس:
+
+```bash
+sudo gitlab-ctl reconfigure
+```
+
+### سؤال 9: دستورات اصلی مدیریت GitLab چیست؟
+
+```bash
+sudo gitlab-ctl status
+sudo gitlab-ctl restart
+sudo gitlab-ctl reconfigure
+sudo gitlab-ctl tail
+sudo gitlab-ctl show-config
+sudo gitlab-rake gitlab:check
+sudo gitlab-rake gitlab:env:info
+```
+
+### سؤال 10: چگونه وضعیت سرویس‌های GitLab را بررسی می‌کنید؟
+
+```bash
+sudo gitlab-ctl status
+```
+
+بررسی منابع سیستم:
+
+```bash
+free -h
+df -h
+df -i
+uptime
+top
+```
+
+---
+
+# 3. مدیریت GitLab Omnibus
+
+### سؤال 11: GitLab Omnibus چیست؟
+
+**پاسخ:**
+
+Omnibus روش نصب GitLab است که اجزای اصلی موردنیاز را در یک بسته ارائه می‌کند.
+
+مزایا:
+
+- نصب ساده‌تر
+- مدیریت متمرکز سرویس‌ها
+- مدیریت تنظیمات از طریق gitlab.rb
+- مدیریت سرویس‌ها با gitlab-ctl
+
+### سؤال 12: تفاوت reconfigure و restart چیست؟
+
+**پاسخ:**
+
+`reconfigure` تنظیمات تعریف‌شده در gitlab.rb را اعمال و فایل‌های پیکربندی سرویس‌ها را بازتولید می‌کند.
+
+`restart` سرویس را متوقف و دوباره اجرا می‌کند.
+
+### سؤال 13: لاگ‌های GitLab کجا قرار دارند؟
+
+```bash
+/var/log/gitlab/
+```
+
+مشاهده لاگ‌ها:
+
+```bash
+sudo gitlab-ctl tail
+sudo gitlab-ctl tail nginx
+sudo gitlab-ctl tail puma
+sudo gitlab-ctl tail sidekiq
+```
+
+---
+
+# 4. مدیریت کاربران و دسترسی‌ها
+
+### سؤال 14: Roleهای GitLab کدام‌اند؟
+
+- Guest
+- Planner (در نسخه‌ها و سطوح مربوط)
+- Reporter
+- Developer
+- Maintainer
+- Owner
+
+### سؤال 15: Protected Branch چیست؟
+
+**پاسخ:**
+
+Protected Branch قابلیتی برای محدود کردن عملیات روی Branchهای حساس است.
+
+مثلاً:
+
+- جلوگیری از Push مستقیم به main
+- محدود کردن Merge
+- الزام به Code Review
+- الزام به موفقیت Pipeline
+- محدود کردن حذف Branch
+
+### سؤال 16: تفاوت Group و Project چیست؟
+
+**پاسخ:**
+
+Group برای دسته‌بندی پروژه‌ها و مدیریت کاربران و دسترسی‌ها استفاده می‌شود.
+
+Project شامل Repository، Issue، Pipeline و تنظیمات مربوط به یک پروژه است.
+
+### سؤال 17: LDAP چه کاربردی دارد؟
+
+**پاسخ:**
+
+LDAP امکان اتصال GitLab به سرویس مدیریت کاربران سازمانی مانند Active Directory را فراهم می‌کند.
+
+مزایا:
+
+- مدیریت متمرکز کاربران
+- احراز هویت سازمانی
+- کاهش مدیریت حساب‌های محلی
+- امکان استفاده از سیاست‌های سازمانی
+
+---
+
+# 5. مفاهیم Git و Repository
+
+### سؤال 18: تفاوت Clone، Fetch و Pull چیست؟
+
+```bash
+git clone https://gitlab.example.com/group/project.git
+
+git fetch origin
+
+git pull origin main
+```
+
+- Clone: دریافت کامل Repository برای ایجاد نسخه محلی
+- Fetch: دریافت تغییرات Remote بدون ادغام در Branch فعلی
+- Pull: Fetch به همراه Merge یا Rebase
+
+### سؤال 19: Merge Request چیست؟
+
+**پاسخ:**
+
+Merge Request فرآیند بررسی و ادغام تغییرات یک Branch در Branch دیگر است.
+
+قابلیت‌ها:
+
+- Code Review
+- Approval
+- Pipeline Validation
+- Discussion
+- Change Tracking
+
+### سؤال 20: تفاوت Merge و Rebase چیست؟
+
+**پاسخ:**
+
+Merge تاریخچه Branchها را با ایجاد Merge Commit یا Fast-forward ادغام می‌کند.
+
+Rebase Commitهای یک Branch را روی پایه جدید بازسازی می‌کند.
+
+Rebase روی Branchهای عمومی و مشترک باید با احتیاط انجام شود؛ زیرا تاریخچه Commitها تغییر می‌کند.
+
+---
+
+# 6. GitLab CI/CD
+
+### سؤال 21: GitLab CI/CD چیست؟
+
+**پاسخ:**
+
+سیستم خودکارسازی Build، Test و Deploy در GitLab است.
+
+تعریف Pipeline در فایل زیر انجام می‌شود:
+
+```text
+.gitlab-ci.yml
+```
+
+### سؤال 22: Pipeline چیست؟
+
+Pipeline مجموعه‌ای از Jobها و Stageها است که بر اساس رویدادهایی مانند Push یا Merge Request اجرا می‌شود.
+
+### سؤال 23: تفاوت Stage و Job چیست؟
+
+Stage مرحله منطقی Pipeline است.
+
+Job واحد اجرایی مشخصی است که در یک Stage قرار می‌گیرد.
+
+### سؤال 24: یک Pipeline ساده بنویسید.
+
+```yaml
+stages:
+  - build
+  - test
+  - deploy
+
+build:
+  stage: build
+  image: alpine:3.20
+  script:
+    - echo "Building application"
+
+test:
+  stage: test
+  image: alpine:3.20
+  script:
+    - echo "Running tests"
+
+deploy:
+  stage: deploy
+  image: alpine:3.20
+  script:
+    - echo "Deploying application"
+  when: manual
+```
+
+### سؤال 25: تفاوت before_script و script چیست؟
+
+**پاسخ:**
+
+`before_script` دستورات مقدماتی Job را اجرا می‌کند.
+
+`script` دستورات اصلی Job را اجرا می‌کند.
+
+### سؤال 26: تفاوت rules و only/except چیست؟
+
+**پاسخ:**
+
+`rules` روش انعطاف‌پذیرتر برای تعیین شرایط اجرای Job است.
+
+برای Pipelineهای جدید معمولاً استفاده از rules توصیه می‌شود.
+
+### سؤال 27: needs چیست؟
+
+**پاسخ:**
+
+`needs` وابستگی مستقیم بین Jobها را مشخص می‌کند و می‌تواند باعث اجرای موازی‌تر Pipeline شود.
+
+### سؤال 28: چگونه Pipeline را بهینه می‌کنید؟
+
+**پاسخ:**
+
+- اجرای موازی Jobها
+- استفاده صحیح از Cache
+- استفاده از needs
+- حذف Jobهای غیرضروری
+- استفاده از Docker Imageهای سبک
+- افزایش ظرفیت Runner
+- کاهش Artifactهای غیرضروری
+- اندازه‌گیری زمان اجرای Jobها
+
+---
+
+# 7. GitLab Runner
+
+### سؤال 29: GitLab Runner چیست؟
+
+**پاسخ:**
+
+Runner عامل اجرایی Jobهای CI/CD است.
+
+GitLab Job را مدیریت می‌کند و Runner آن را اجرا می‌کند.
+
+### سؤال 30: انواع Executor چیست؟
+
+| Executor | توضیح |
+|---|---|
+| Shell | اجرای مستقیم روی Host |
+| Docker | اجرای Job داخل Container |
+| Kubernetes | اجرای Job داخل Pod |
+| Instance | اجرای Job در محیط Instance |
+| Custom | اجرای سفارشی |
+
+### سؤال 31: چگونه وضعیت Runner را بررسی می‌کنید؟
+
+```bash
+sudo gitlab-runner --version
+sudo gitlab-runner verify
+sudo gitlab-runner list
+sudo systemctl status gitlab-runner
+sudo journalctl -u gitlab-runner -n 100
+```
+
+### سؤال 32: چرا Runner Offline می‌شود؟
+
+دلایل احتمالی:
+
+1. متوقف بودن سرویس
+2. مشکل DNS
+3. مشکل Firewall
+4. مشکل TLS
+5. Token نامعتبر
+6. اختلاف ساعت سیستم
+7. مشکل شبکه
+8. تنظیمات اشتباه config.toml
+
+### سؤال 33: فایل تنظیمات Runner کجاست؟
+
+معمولاً:
+
+```bash
+/etc/gitlab-runner/config.toml
+```
+
+نمونه:
+
+```toml
+concurrent = 4
+
+[[runners]]
+  name = "docker-runner"
+  url = "https://gitlab.example.com"
+  executor = "docker"
+
+  [runners.docker]
+    image = "alpine:3.20"
+    privileged = false
+    volumes = ["/cache"]
+```
+
+---
+
+# 8. Variables و Secrets
+
+### سؤال 34: متغیرهای CI/CD کجا تعریف می‌شوند؟
+
+**پاسخ:**
+
+در سطح‌های مختلف:
+
+- Instance
+- Group
+- Project
+- Pipeline
+- Job
+
+### سؤال 35: Protected Variable چیست؟
+
+**پاسخ:**
+
+متغیری است که دسترسی به آن به Branch یا Tag محافظت‌شده محدود می‌شود.
+
+### سؤال 36: Masked Variable چیست؟
+
+**پاسخ:**
+
+متغیری است که GitLab تلاش می‌کند مقدار آن را در Job Log نمایش ندهد.
+
+Masked بودن به معنی مصونیت کامل Secret در برابر کد مخرب Pipeline نیست.
+
+### سؤال 37: چگونه Secretها را امن می‌کنید؟
+
+**پاسخ:**
+
+- عدم ذخیره Secret در Git
+- استفاده از Protected Variables
+- استفاده از Masked Variables
+- محدود کردن Scope
+- استفاده از Token با حداقل دسترسی
+- Rotate کردن دوره‌ای Token
+- استفاده از Vault یا Secret Manager
+- جلوگیری از چاپ Secret در Log
+
+---
+
+# 9. Artifact و Cache
+
+### سؤال 38: Artifact چیست؟
+
+**پاسخ:**
+
+Artifact خروجی یک Job است که می‌تواند در Jobهای دیگر استفاده یا برای دانلود نگهداری شود.
+
+### سؤال 39: Cache چیست؟
+
+**پاسخ:**
+
+Cache برای نگهداری داده‌های قابل بازسازی مانند وابستگی‌های نرم‌افزاری استفاده می‌شود تا زمان اجرای Pipeline کاهش پیدا کند.
+
+### سؤال 40: تفاوت Artifact و Cache چیست؟
+
+| Artifact | Cache |
+|---|---|
+| خروجی Job | داده قابل بازسازی |
+| انتقال خروجی بین Jobها | کاهش زمان اجرا |
+| امکان نگهداری و دانلود | بهینه‌سازی |
+| دارای Expiration | دارای Cache Key |
+
+---
+
+# 10. Container Registry
+
+### سؤال 41: GitLab Container Registry چیست؟
+
+**پاسخ:**
+
+سرویسی برای ذخیره و توزیع Docker/OCI Image است.
+
+### سؤال 42: چگونه Image را به GitLab Registry Push می‌کنید؟
+
+```bash
+docker login registry.example.com
+
+docker build -t registry.example.com/group/app:1.0.0 .
+
+docker push registry.example.com/group/app:1.0.0
+```
+
+در Pipeline بهتر است از متغیرهای از پیش تعریف‌شده GitLab استفاده شود.
+
+### سؤال 43: تفاوت Tag و Digest چیست؟
+
+**پاسخ:**
+
+Tag نام قابل تغییر Image است.
+
+Digest شناسه محتوایی Image است و برای Deploy قابل تکرار گزینه مطمئن‌تری محسوب می‌شود.
+
+---
+
+# 11. اتصال GitLab به Kubernetes
+
+### سؤال 44: GitLab چگونه به Kubernetes متصل می‌شود؟
+
+**پاسخ:**
+
+از ابزارهایی مانند:
+
+- kubectl
+- Helm
+- Kubernetes Agent
+
+استفاده می‌شود.
+
+### سؤال 45: چگونه Deploy به Kubernetes انجام می‌دهید؟
+
+نمونه مفهومی:
+
+```yaml
+deploy_uat:
+  stage: deploy
+  image: alpine/helm:3.16.4
+  script:
+    - helm upgrade --install myapp ./chart
+      --namespace myapp-uat
+      --create-namespace
+  environment:
+    name: uat
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+```
+
+این Job به احراز هویت امن و دسترسی محدود Kubernetes نیاز دارد.
+
+### سؤال 46: چرا نباید از Cluster Admin برای Pipeline استفاده کرد؟
+
+**پاسخ:**
+
+چون در صورت افشای Token یا اجرای کد مخرب، مهاجم ممکن است کنترل کامل Cluster را به دست آورد.
+
+باید از Role و RoleBinding با حداقل دسترسی استفاده کرد.
+
+---
+
+# 12. Backup و Restore
+
+### سؤال 47: چگونه از GitLab Backup می‌گیرید؟
+
+```bash
+sudo gitlab-backup create
+```
+
+### سؤال 48: چه فایل‌هایی باید جداگانه Backup شوند؟
+
+در Omnibus معمولاً:
+
+```text
+/etc/gitlab/gitlab.rb
+/etc/gitlab/gitlab-secrets.json
+```
+
+همچنین باید وضعیت Object Storage، Registry و سرویس‌های خارجی را جداگانه بررسی کرد.
+
+### سؤال 49: چرا Backup کافی نیست؟
+
+**پاسخ:**
+
+چون تا زمانی که Restore تست نشده باشد، قابل اتکا بودن Backup مشخص نیست.
+
+باید موارد زیر مشخص شوند:
+
+- RPO
+- RTO
+- Backup Retention
+- محل ذخیره Backup
+- Encryption
+- Restore Test
+
+---
+
+# 13. معماری HA و Load Balancing
+
+### سؤال 50: آیا دو سرور GitLab به معنی HA است؟
+
+**پاسخ:**
+
+خیر.
+
+برای HA باید اجزای زیر نیز بررسی شوند:
+
+- Load Balancer
+- Rails/Puma
+- Sidekiq
+- PostgreSQL
+- Redis
+- Gitaly
+- Object Storage
+- DNS
+- Backup
+- Network
+
+### سؤال 51: معماری پیشنهادی Production چیست؟
+
+**پاسخ:**
+
+معماری باید بر اساس تعداد کاربران، حجم Repository و بار CI طراحی شود.
+
+اجزای احتمالی:
+
+- دو Load Balancer
+- چند Application Node
+- چند Sidekiq Node
+- PostgreSQL HA
+- Redis HA
+- Gitaly Cluster
+- Praefect
+- Object Storage
+- Backup Server
+- Monitoring Server
+
+این فقط یک الگوی مفهومی است؛ طراحی نهایی باید با Reference Architecture رسمی نسخه مورد استفاده تطبیق داده شود.
+
+### سؤال 52: Praefect چیست؟
+
+**پاسخ:**
+
+Praefect لایه هماهنگ‌کننده Gitaly Cluster است و برای مدیریت Replica و دسترس‌پذیری Repositoryها استفاده می‌شود.
+
+---
+
+# 14. Monitoring و Logging
+
+### سؤال 53: چه مواردی را مانیتور می‌کنید؟
+
+- CPU
+- RAM
+- Disk
+- Disk Inode
+- PostgreSQL
+- Redis
+- Gitaly
+- Sidekiq Queue
+- Puma
+- Runner
+- Pipeline Duration
+- HTTP Error Rate
+- Registry Storage
+- Certificate Expiration
+
+### سؤال 54: اگر GitLab کند شود چه می‌کنید؟
+
+**پاسخ:**
+
+1. بررسی CPU و RAM
+2. بررسی Disk I/O
+3. بررسی PostgreSQL
+4. بررسی Redis
+5. بررسی Gitaly
+6. بررسی Sidekiq Queue
+7. بررسی شبکه
+8. بررسی Logها
+9. بررسی Load Balancer
+
+---
+
+# 15. امنیت و Hardening
+
+### سؤال 55: مهم‌ترین اقدامات امنیتی GitLab چیست؟
+
+- فعال‌سازی MFA
+- استفاده از TLS
+- محدود کردن دسترسی کاربران
+- استفاده از Protected Branch
+- استفاده از Protected Environment
+- محدود کردن Tokenها
+- جداسازی Runnerها
+- مدیریت Secretها
+- Backup رمزنگاری‌شده
+- Audit Logging
+- به‌روزرسانی امنیتی
+
+### سؤال 56: خطای x509 در Runner را چگونه بررسی می‌کنید؟
+
+```bash
+openssl s_client \
+  -connect gitlab.example.com:443 \
+  -servername gitlab.example.com \
+  -showcerts
+
+curl -Iv https://gitlab.example.com
+```
+
+موارد بررسی:
+
+- اعتبار Certificate
+- SAN
+- Certificate Chain
+- CA Trust
+- تاریخ سیستم
+- TLS Termination
+
+غیرفعال کردن TLS Verification راهکار دائمی نیست.
+
+---
+
+# 16. Upgrade و Migration
+
+### سؤال 57: قبل از Upgrade چه می‌کنید؟
+
+1. بررسی نسخه فعلی
+2. بررسی مسیر Upgrade
+3. بررسی نسخه‌های میانی اجباری
+4. Backup
+5. تست Restore
+6. بررسی فضای دیسک
+7. بررسی سازگاری PostgreSQL
+8. تست در محیط آزمایشگاهی
+9. تعیین Maintenance Window
+10. اجرای Health Check پس از Upgrade
+
+### سؤال 58: آیا می‌توان همه نسخه‌ها را یک‌باره Upgrade کرد؟
+
+**پاسخ:**
+
+خیر، در برخی مسیرها GitLab نسخه‌های میانی اجباری دارد. باید مستندات رسمی Upgrade Path بررسی شود.
+
+---
+
+# 17. سناریوهای عملی عیب‌یابی
+
+## سناریو 1: GitLab خطای 502 می‌دهد
+
+بررسی:
+
+```bash
+sudo gitlab-ctl status
+sudo gitlab-ctl tail nginx
+sudo gitlab-ctl tail gitlab-workhorse
+sudo gitlab-ctl tail puma
+
+free -h
+df -h
+```
+
+علت‌های احتمالی:
+
+- Puma متوقف شده
+- منابع سیستم تمام شده
+- Backend Timeout
+- مشکل Socket
+- مشکل شبکه داخلی
+
+راهکار:
+
+ابتدا سرویس معیوب را از روی Log شناسایی کنید و سپس همان سرویس را بازیابی کنید.
+
+## سناریو 2: Runner Offline شده است
+
+بررسی:
+
+```bash
+sudo systemctl status gitlab-runner
+
+sudo journalctl \
+  -u gitlab-runner \
+  --since "1 hour ago"
+
+sudo gitlab-runner verify
+
+curl -Iv https://gitlab.example.com
+```
+
+موارد بررسی:
+
+- DNS
+- TLS
+- Token
+- Firewall
+- Network
+- Runner Configuration
+
+## سناریو 3: Pipeline در Pending باقی می‌ماند
+
+علت‌های احتمالی:
+
+- Runner مناسب وجود ندارد.
+- Tagها تطابق ندارند.
+- Runner غیرفعال است.
+- Protected Runner محدودیت دارد.
+- ظرفیت Runner پر شده است.
+- Runner به پروژه دسترسی ندارد.
+
+## سناریو 4: Clone از طریق SSH شکست می‌خورد
+
+```bash
+ssh -T git@gitlab.example.com
+
+nc -vz gitlab.example.com 22
+
+sudo gitlab-ctl tail gitlab-shell
+```
+
+موارد بررسی:
+
+- SSH Port
+- Firewall
+- SSH Key
+- GitLab Shell
+- Gitaly
+- Repository Permission
+
+## سناریو 5: خطای Certificate در Pipeline
+
+خطا:
+
+```text
+x509: certificate signed by unknown authority
+```
+
+راهکار:
+
+1. مقصد واقعی TLS را شناسایی کنید.
+2. Certificate Chain را بررسی کنید.
+3. CA سازمانی را در محیط درست نصب کنید.
+4. Trust Store مربوط به Runner یا Job Container را بررسی کنید.
+5. Docker Daemon را در صورت ارتباط با Registry بررسی کنید.
+
+## سناریو 6: فضای دیسک پر شده است
+
+```bash
+df -h
+
+df -i
+
+sudo du -xhd1 /var/opt/gitlab | sort -h
+
+sudo du -xhd1 /var/log/gitlab | sort -h
+```
+
+قبل از حذف فایل‌ها مشخص کنید فضا توسط کدام سرویس مصرف شده است.
+
+فایل‌های داخلی GitLab یا دیتابیس را دستی حذف نکنید.
+
+## سناریو 7: Pipeline پس از تغییر YAML ساخته نمی‌شود
+
+بررسی:
+
+- YAML Syntax
+- workflow: rules
+- Job Rules
+- Branch Conditions
+- Variables
+- CI Lint
+
+## سناریو 8: Sidekiq Queue افزایش پیدا کرده است
+
+بررسی:
+
+- Queue Depth
+- Job Failure
+- Redis
+- PostgreSQL
+- CPU
+- RAM
+- Worker Capacity
+
+افزایش Worker بدون بررسی فشار دیتابیس ممکن است وضعیت را بدتر کند.
+
+---
+
+# 18. سناریوهای طراحی معماری
+
+## سناریو 9: طراحی GitLab برای سازمان چندصدنفره
+
+موارد موردنیاز:
+
+1. جمع‌آوری تعداد کاربران هم‌زمان
+2. بررسی حجم Repository
+3. بررسی تعداد Pipelineها
+4. طراحی Load Balancer
+5. جداسازی Application و Background Worker
+6. طراحی PostgreSQL HA
+7. طراحی Redis HA
+8. طراحی Gitaly
+9. طراحی Object Storage
+10. طراحی Backup و DR
+11. مانیتورینگ
+12. تست Failover
+
+## سناریو 10: طراحی CI/CD برای Dev، UAT و Production
+
+موارد موردنیاز:
+
+- Protected Branch
+- Protected Environment
+- Protected Variables
+- Approval
+- Runner مجزا
+- Kubernetes RBAC
+- Image Digest
+- Deployment Strategy
+- Rollback
+
+## سناریو 11: GitLab در شبکه بدون اینترنت
+
+موارد موردنیاز:
+
+- Repository داخلی برای Packageها
+- Registry داخلی
+- Mirror کردن Imageها
+- CA سازمانی
+- NTP داخلی
+- DNS داخلی
+- مدیریت Dependencyها
+- انتقال کنترل‌شده Patchها
+- بررسی Hash و Signature
+
+## سناریو 12: Registry در دسترس نیست ولی GitLab UI کار می‌کند
+
+بررسی:
+
+- DNS
+- TLS
+- Reverse Proxy
+- Registry Service
+- Storage
+- Token Permission
+- Firewall
+- Upload Size Limit
+
+---
+
+# 19. سؤالات Senior و Expert
+
+### سؤال 59: چرا Runner مشترک برای همه پروژه‌ها خطرناک است؟
+
+**پاسخ:**
+
+چون Jobها می‌توانند کد دلخواه اجرا کنند. Runner مشترک ممکن است به شبکه یا Secretهای حساس دسترسی داشته باشد و باعث ایجاد ریسک بین پروژه‌ها شود.
+
+### سؤال 60: تفاوت Gitaly و PostgreSQL چیست؟
+
+**پاسخ:**
+
+PostgreSQL اطلاعات متادیتا و داده‌های ساختاریافته GitLab را نگهداری می‌کند.
+
+Gitaly عملیات Git Repository و داده‌های Git را مدیریت می‌کند.
+
+### سؤال 61: تفاوت RPO و RTO چیست؟
+
+**پاسخ:**
+
+RPO میزان قابل قبول از دست رفتن داده بر حسب زمان است.
+
+RTO زمان قابل قبول برای بازگرداندن سرویس است.
+
+### سؤال 62: GitLab Geo چیست؟
+
+**پاسخ:**
+
+GitLab Geo برای سناریوهای توزیع جغرافیایی و سایت ثانویه استفاده می‌شود. Geo جایگزین کامل Backup و DR نیست.
+
+### سؤال 63: چگونه Pipelineهای تکراری را کنترل می‌کنید؟
+
+**پاسخ:**
+
+با طراحی دقیق `workflow: rules` و هماهنگ کردن قواعد Jobها با نوع Pipeline مانند Push و Merge Request.
+
+---
+
+# 20. چک‌لیست نهایی مصاحبه
+
+- [ ] معماری GitLab
+- [ ] اجزای Omnibus
+- [ ] Nginx و Workhorse
+- [ ] Puma و Sidekiq
+- [ ] PostgreSQL و Redis
+- [ ] Gitaly و Praefect
+- [ ] نصب و پیکربندی
+- [ ] Git و Repository
+- [ ] Merge Request
+- [ ] Protected Branch
+- [ ] CI/CD
+- [ ] GitLab Runner
+- [ ] Executorها
+- [ ] Docker Registry
+- [ ] Kubernetes Deployment
+- [ ] Secret Management
+- [ ] Backup و Restore
+- [ ] HA و Load Balancing
+- [ ] Monitoring
+- [ ] Troubleshooting
+- [ ] Upgrade و Migration
+- [ ] طراحی Production Architecture
+
+---
+
+# منابع رسمی
+
+- https://docs.gitlab.com/
+- https://about.gitlab.com/install/
+- https://docs.gitlab.com/administration/reference_architectures/
+- https://docs.gitlab.com/runner/
+- https://docs.gitlab.com/ci/yaml/
+- https://docs.gitlab.com/administration/backup_restore/
+- https://docs.gitlab.com/update/
+
+**نکته:** قبل از اجرای دستورات در Production، مستندات رسمی نسخه نصب‌شده را بررسی کنید. معماری HA و مسیر Upgrade باید دقیقاً با نسخه و ظرفیت محیط تطبیق داده شود.
